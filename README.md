@@ -2,7 +2,9 @@
 
 Discovery Radar 帮你持续探索 GitHub 上有趣、实用、小众和有新意的项目。用中文描述想做的事，或者从今日发现、场景、高星精选和近期推送开始浏览。
 
-**在线网站** · GitHub Pages 地址将在首次部署并验证后更新。网站截图将在上线后补充。
+**[打开 Discovery Radar](https://ee-t-lab.github.io/github-search/)** · [首次采集与部署通过](https://github.com/EE-T-lab/github-search/actions/runs/46425441712) · [查看更新状态](https://github.com/EE-T-lab/github-search/actions/workflows/refresh.yml)
+
+![Discovery Radar 正式站点首页](docs/screenshots/homepage.jpg)
 
 ## 你可以做什么
 

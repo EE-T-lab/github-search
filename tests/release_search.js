@@ -101,3 +101,13 @@ test('new takedown suppresses cached hits and details during API hold',async()=>
  assert.equal((await detail.json()).item,undefined);
  assert.equal(calls,1);
 });
+
+test('directional PDF search prioritizes PDF-to-Word evidence',()=>{
+ require('../search-index.js');
+ const rows=[
+  {id:'sample/word-to-pdf',repo:'sample/word-to-pdf',full_name:'sample/word-to-pdf',name:'word-to-pdf',description:'Convert Word to PDF'},
+  {id:'sample/pdf2docx',repo:'sample/pdf2docx',full_name:'sample/pdf2docx',name:'pdf2docx',description:'Convert PDF to DOCX'}
+ ];
+ const ranked=globalThis.RadarSearch.rankLive(rows,new Set(rows.map(x=>x.id)),'PDF转Word','smart',['pdf to docx'],()=>null,{sort:'relevance'});
+ assert.equal(ranked[0].item.name,'pdf2docx');
+});

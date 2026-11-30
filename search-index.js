@@ -498,7 +498,18 @@ function rankLive(items,liveIds,query,mode,terms=[],docFor=()=>null,options={},t
   rows.sort((a,b)=>a.tier-b.tier||b.combined-a.combined||(a.item.githubRank??Infinity)-(b.item.githubRank??Infinity)||a.item.full_name.localeCompare(b.item.full_name));
   let groups=[];for(let r of rows){let g=groups.at(-1);if(!g||g[0].tier!==r.tier||g[0].combined-r.combined>Math.max(.15,g[0].combined*.10))groups.push([r]);else g.push(r);}
   const sort=options.sort||'stars',metric=options.metric||metrics,val=x=>sort==='forks'?metric(x,'forks'):sort==='updated'?Date.parse(x.pushed_at||'')||-1:sort==='created'?Date.parse(x.created_at||'')||-1:metric(x,'stars');
-  for(let g of groups)g.sort((a,b)=>(sort==='relevance'?0:val(b.item)-val(a.item))||b.combined-a.combined||(a.item.githubRank??Infinity)-(b.item.githubRank??Infinity)||a.item.full_name.localeCompare(b.item.full_name));return groups.flat();
+  for(let g of groups)g.sort((a,b)=>(sort==='relevance'?0:val(b.item)-val(a.item))||b.combined-a.combined||(a.item.githubRank??Infinity)-(b.item.githubRank??Infinity)||a.item.full_name.localeCompare(b.item.full_name));
+  const ranked=groups.flat();
+  if(!named&&/^pdf\s*(?:转换为|转为|转成|转|to|2)\s*(?:word|docx)\s*$/i.test(query.trim())){
+    const forward=/pdf[\s_.-]*(?:转换为|转为|转成|转|to|2)[\s_.-]*(?:word|docx)/i;
+    const reverse=/(?:word|docx)[\s_.-]*(?:转换为|转为|转成|转|to|2)[\s_.-]*pdf/i;
+    const direction=row=>{
+      const text=[row.item.name,row.item.description,...(row.item.topics||[])].join(' ');
+      return forward.test(text)?0:reverse.test(text)?2:1;
+    };
+    return ranked.sort((a,b)=>direction(a)-direction(b));
+  }
+  return ranked;
 }
 // Evidence-backed lane previews: only when the direct lane is sparse; never
 // promote a generic tool to a work-specific hit. No extra network requests.
