@@ -7,13 +7,21 @@
     "A_new:desktop-app:45d|q:2855b354f5a61c9b": 2,
     "B_active:webapp:14d|q:cabd67aa536d71bb": 2,
     "C_mature:desktop-app|q:0dedbc243fd36e64": 2,
-    "D_niche:astronomy|q:23baafff0f7a72c0": 2
+    "D_niche:astronomy|q:23baafff0f7a72c0": 2,
+    "A_new:visualization:45d|q:5f30ead8958e0195": 1,
+    "B_active:opensource:14d|q:9a2c611ccb4dd80d": 2,
+    "C_mature:developer-tools|q:2df97ecb3bacd090": 2,
+    "D_niche:science|q:e24dc6237e286394": 2,
+    "A_new:creative-coding:45d|q:415165a7cca74c83": 1,
+    "B_active:utility:14d|q:73db4f865d00e678": 2,
+    "C_mature:automation|q:183da6e1ae715849": 2,
+    "D_niche:creative-coding|q:cc6da9c1e46dd2c2": 2
   },
   "lane_cursors": {
-    "A_new": 2,
-    "B_active": 2,
-    "C_mature": 2,
-    "D_niche": 2
+    "A_new": 4,
+    "B_active": 4,
+    "C_mature": 4,
+    "D_niche": 4
   },
-  "round_index": 8
+  "round_index": 16
 }
