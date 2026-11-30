@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151d">
+  <meta name="color-scheme" content="dark light">
+  <meta name="description" content="用中文按场景或关键词检索 GitHub 公开软件、AI 工具、开发框架、数据集与互动项目。">
+  <meta name="app-version" content="__APP_VERSION__">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <title>Discovery Radar</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css?v=0461">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Discovery Radar 首页">
+        <span class="brand-mark">✳</span>
+        <span><strong>DISCOVERY</strong><small>RADAR</small></span>
+      </a>
+      <div class="topbar-right">
+        <span class="version-mark" id="versionMark">静态预览</span>
+        <span class="privacy-pill"><span class="dot"></span> 无需登录 · 不连接个人 GitHub 账号</span>
+        <a class="icon-link" href="https://github.com" target="_blank" rel="noopener noreferrer" aria-label="GitHub">GH ↗</a>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="eyebrow-line"></span> OPEN-SOURCE DISCOVERY</div>
+          <h1>用中文发现<br><em>好用的开源项目</em></h1>
+          <p>按场景或关键词查找 GitHub 项目，查看功能说明、热度数据和原始仓库。</p>
+          <div class="hero-meta">
+            <span>中文需求检索</span><span>GitHub 实时获取</span><span>按仓库名查找</span>
+          </div>
+        </div>
+        <div class="radar-art" aria-hidden="true">
+          <div class="radar-ring ring-one"></div><div class="radar-ring ring-two"></div><div class="radar-ring ring-three"></div>
+          <div class="radar-cross cross-x"></div><div class="radar-cross cross-y"></div>
+          <div class="radar-sweep"></div><span class="radar-center">✳</span>
+          <span class="radar-point p-one"></span><span class="radar-point p-two"></span><span class="radar-point p-three"></span>
+          <span class="radar-label label-one">OPEN SOURCE</span><span class="radar-label label-two">IDEAS / TOOLS</span>
+        </div>
+      </section>
+
+      <section class="search-panel" aria-label="搜索">
+        <div class="search-heading">
+          <div><span class="section-kicker">FIND SOMETHING USEFUL</span><h2>按需求搜索项目</h2></div>
+          <span class="api-status" id="apiStatus"><span class="status-dot"></span> 正在读取项目库</span>
+        </div>
+        <form id="searchForm" class="search-form">
+          <label class="sr-only" for="searchInput">搜索项目</label>
+          <span class="search-icon">⌕</span>
+          <input id="searchInput" autocomplete="off" placeholder="输入项目名称、中文需求或一个模糊想法……">
+          <button class="primary-button" type="submit">搜索 <span>↗</span></button>
+        </form>
+        <div class="search-options">
+          <div class="segmented" id="searchModes" role="group" aria-label="搜索方式">
+            <button class="active" data-mode="smart" type="button" aria-pressed="true">智能搜索</button>
+            <button data-mode="name" type="button" aria-pressed="false">名称搜索</button>
+          </div>
+          <div class="quick-prompts">
+            <span>试试：</span>
+            <button type="button" data-prompt="自动整理文件">自动整理文件</button>
+            <button type="button" data-prompt="制作三维地图">制作三维地图</button>
+            <button type="button" data-prompt="剪辑视频">剪辑视频</button>
+            <button type="button" data-prompt="把录音变成字幕">录音转字幕</button>
+            <button type="button" data-prompt="找 Notion 的开源替代品">找软件平替</button>
+          </div>
+        </div>
+        <div id="termChoices" class="term-choices"></div>
+        <div id="searchIntentSummary" class="search-intent-summary" hidden aria-live="polite"></div>
+        <div class="search-note">智能搜索直接查询 GitHub。中文关键词有英文扩展时，会同时提交英文检索词。名称搜索按仓库名查找。</div>
+      </section>
+
+      <section class="discovery-layout">
+        <aside class="sidebar">
+          <div class="sidebar-title">探索分类 <span>EXPLORE</span></div>
+          <nav class="category-nav" id="categoryNav" aria-label="资源分类">
+            <button class="category-button" data-category="scene"><span>◈</span> 按场景找工具 <small>BY USE CASE</small></button>
+            <button class="category-button active" data-category="daily"><span>☀</span> 今日发现 <small>DAILY DISCOVERY</small></button>
+            <button class="category-button" data-category="top"><span>✦</span> 高星精选 <small>TOP STARS</small></button>
+            <button class="category-button" data-category="trending"><span>↗</span> 近期热门 <small>涨星记录</small></button>
+
+            <div class="nav-divider"></div>
+            <button class="category-button" data-category="recent"><span>◷</span> 近期推送 <small>代码更新</small></button>
+            <button class="category-button" data-category="funny"><span>☻</span> 趣味与互动项目 <small>JUST FOR FUN</small></button>
+            <button class="category-button" data-category="saved"><span>♡</span> 我的收藏 <small>ON THIS DEVICE</small></button>
+            <div class="nav-divider"></div>
+            <button class="category-button explore-nav-button" id="exploreButton" type="button" aria-pressed="false" aria-label="随便探索"><span>✳</span> 随便探索 <small>随机偶遇</small></button>
+          </nav>
+        </aside>
+
+        <section class="results-area">
+          <div class="results-header">
+            <div>
+              <div class="section-kicker" id="resultKicker">DAILY DISCOVERY</div>
+              <h2 id="resultTitle">今日发现</h2>
+              <p id="resultDescription">每天发现不同领域的开源项目。</p>
+            </div>
+            <div class="result-actions">
+              <button class="secondary-button state-panel" id="exportSaved" type="button" hidden>分享 / 导出工具箱</button>
+              <button class="secondary-button" id="prevBatch" type="button" hidden>← 上一批</button>
+              <button class="secondary-button" id="shuffleButton" type="button">⤨ 换一批</button>
+              <button class="secondary-button" id="laneRefresh" type="button" hidden>↻ 发现更多</button>
+              <button class="primary-button refresh-button" id="refreshButton" type="button">↻ 刷新发现</button>
+            </div>
+          </div>
+
+          <div class="resource-filters state-panel" id="resourceFilters" role="group" aria-label="资源类型">
+            <button type="button" class="active" data-resource="all" aria-pressed="true">全部</button><button type="button" data-resource="skills" aria-pressed="false">AI 技能 / 工具</button><button type="button" data-resource="software" aria-pressed="false">软件应用</button><button type="button" data-resource="dev" aria-pressed="false">开发资源</button><button type="button" data-resource="data" aria-pressed="false">模型与数据</button>
+          </div>
+          <div class="resource-subfilters state-panel" id="resourceSubfilters" hidden></div>
+          <div class="usage-filters state-panel" id="usageFilters" role="group" aria-label="按使用方式筛选" hidden>
+            <span class="usage-filter-label" title="同一项目可能支持多种方式，筛选数量不相加。">怎么使用</span>
+            <button type="button" data-usage="all" class="active" aria-pressed="true">全部</button>
+            <button type="button" data-usage="easy" aria-pressed="false">简单上手（网页 / 桌面）</button>
+            <button type="button" data-usage="web" aria-pressed="false">网页体验</button>
+            <button type="button" data-usage="desktop" aria-pressed="false">桌面应用</button>
+            <button type="button" data-usage="configured" aria-pressed="false">需要配置</button>
+            <button type="button" data-usage="unknown" aria-pressed="false">方式待核实</button>
+          </div>
+          <section id="scenePanel" class="scene-panel state-panel" hidden aria-label="使用场景"><div class="scene-heading"><strong>选择使用场景</strong><span>系统依据项目功能描述与主题标签匹配，选中场景后可继续筛选资源类型。</span><button type="button" class="secondary-button" id="sceneRefresh" hidden>↻ 为当前场景发现更多</button></div><div id="sceneChoices" class="scene-choices"></div></section>
+          <div id="searchSortBar" class="search-sort-bar state-panel" hidden>
+            <label for="searchSort">相近匹配结果按</label>
+            <select id="searchSort" aria-label="相近匹配结果排序"><option value="stars">Star 最多（默认）</option><option value="relevance">纯相关性</option><option value="forks">Fork 最多</option><option value="updated">最近推送</option><option value="created">最新创建</option></select>
+            <span>系统先按相关性分层，再按所选指标排序。缺少日期记录的项目排在末尾。</span>
+            <button type="button" id="queryTranslate" class="secondary-button" hidden>扩展中文搜索（Edge）</button>
+            <a id="githubSearchLink" href="https://github.com/search?type=repositories" target="_blank" rel="noopener noreferrer">去 GitHub 搜索 ↗</a>
+          </div>
+          <div id="searchMatchNotice" class="notice-bar state-panel" hidden role="status"></div>
+          <section id="relatedDiscovery" class="related-discovery state-panel" hidden aria-label="主题关联发现"></section>
+          <div class="explore-preferences state-panel" id="explorePreferences" hidden><span id="exploreStats"></span><label><input id="feedContinuous" type="checkbox" checked> 连续浏览</label><button type="button" class="primary-button" id="feedMore" hidden aria-label="手动从 GitHub 发现更多新项目">↻ 还想看更多？手动找新项目</button><button type="button" class="secondary-button" id="restoreHidden">恢复不感兴趣的项目</button><button type="button" class="secondary-button" id="resetSeen">重置浏览记录</button></div>
+          <div class="explore-preferences state-panel" id="dailyHistoryBar" hidden><label for="dailyDate">每日推荐回顾</label><select id="dailyDate" aria-label="每日推荐日期"></select><span id="dailyHistoryNote"></span></div>
+          <div class="translation-bar"><span id="translationStatus">项目已有中文介绍会直接显示。需要时可启用 Edge 本地翻译。</span><button type="button" id="translationToggle" class="secondary-button">启用中文自动翻译</button></div>
+          <div class="result-meta">
+            <span id="resultCount">正在读取云端快照</span>
+            <span id="updatedAt">数据尚未获取</span>
+          </div>
+
+          <div class="notice-bar" id="noticeBar" role="status">
+            <span>ⓘ</span><span>正在读取 GitHub Actions 最新云端快照。</span>
+          </div>
+
+          <section id="compareBar" class="compare-bar state-panel" hidden aria-label="工具对比">
+            <div class="compare-toolbar"><strong>工具对比 <span id="compareCount"></span></strong><div id="compareNames" class="compare-names"></div><button type="button" class="secondary-button" id="compareShow" aria-expanded="false" aria-controls="comparePanel">查看对比</button><button type="button" class="secondary-button" id="compareClear">清空</button></div>
+            <section id="comparePanel" class="state-panel" hidden><p>并排查看已收录项目的功能、资源类型、热度和使用入口。未记录的字段会留空。</p><div id="compareTable" tabindex="0" role="region" aria-label="项目对比表"></div></section>
+          </section>
+          <div class="cards-grid" id="resultsGrid" aria-live="polite">
+            <div class="empty-state">
+              <div class="empty-icon">✳</div>
+              <h3>准备开始探索</h3>
+              <p>正在读取 GitHub 云端快照……</p>
+            </div>
+          </div>
+
+          <div class="pagination-row">
+            
+            <button class="secondary-button state-panel" id="moreButton" type="button" hidden>加载更多结果 ↓</button>
+            <span id="rateHint">浏览快照不消耗 GitHub 搜索额度</span>
+          </div>
+        </section>
+      </section>
+
+      <section class="bottom-note">
+        <div class="bottom-note-icon">✳</div>
+        <div><strong>GitHub 开源项目发现工具</strong><p>按场景或关键词查找项目，查看功能介绍、Star、Fork 和原始文档。</p></div>
+        <a href="https://github.com/trending" target="_blank" rel="noopener noreferrer">浏览 GitHub Trending ↗</a>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span id="footerVersion">DISCOVERY RADAR · 静态预览</span>
+      <span>独立开源发现工具 · 非 GitHub 官方站点</span>
+      <span>收藏与浏览记录仅存本地浏览器 · 无第三方追踪</span>
+      <details class="compliance-details">
+        <summary>关于 · 隐私 · 版权来源与下架反馈</summary>
+        <p><strong>非官方声明：</strong>本站为独立开源项目发现工具，与 GitHub, Inc. 无隶属或背书关系。</p>
+        <p><strong>隐私说明：</strong>不设账号、无统计追踪；收藏、浏览记录、隐藏列表及个人设置保存在当前浏览器。搜索词直接发送到 GitHub，GitHub 可接收常规网络信息。</p>
+        <p><strong>版权、安全与反馈：</strong>项目名称与简介来自 GitHub，各项目的授权条款以原仓库为准。未单独验证的第三方软件不作安全背书，使用前请核对原仓库。若需反馈错误、高风险项目或申请版权下架，请通过部署仓库 GitHub Issues 或 SECURITY.md 联系维护者。</p>
+      </details>
+    </footer>
+  </div>
+
+  <dialog id="toolboxShareDialog" class="toolbox-share-dialog" aria-labelledby="toolboxShareTitle">
+    <form method="dialog" class="share-dialog-head"><div><div class="section-kicker">MY OPEN SOURCE TOOLBOX</div><h2 id="toolboxShareTitle">分享我的工具箱</h2><p>只导出收藏的公开项目，不包含搜索记录、浏览历史或隐藏列表。</p></div><button class="secondary-button" value="cancel" aria-label="关闭分享窗口">关闭</button></form>
+    <div class="share-dialog-fields"><label for="shareTitle">工具箱名称</label><input id="shareTitle" maxlength="80" value="我的开源工具箱"><label for="shareNote">给朋友的一句话</label><textarea id="shareNote" rows="2" maxlength="240" placeholder="简单介绍这份工具箱……"></textarea></div>
+    <div class="share-dialog-actions"><button type="button" class="primary-button" id="shareHtml">下载分享网页</button><button type="button" class="secondary-button" id="shareMarkdown">下载 Markdown</button><button type="button" class="secondary-button" id="shareJson">导出备份 JSON</button></div>
+    <div class="share-import"><label for="shareImportFile">在另一台设备恢复收藏</label><div><input id="shareImportFile" type="file" accept="application/json,.json"><button type="button" class="secondary-button" id="shareImport">导入备份</button></div></div>
+    <p id="shareStatus" class="share-status" role="status" aria-live="polite"></p>
+  </dialog>
+  <dialog id="mediaLightbox" class="media-lightbox" aria-labelledby="lightboxTitle"><div class="lightbox-head"><strong id="lightboxTitle">界面预览</strong><button type="button" class="secondary-button" id="lightboxClose" aria-label="关闭大图">关闭</button></div><div class="lightbox-body"><img id="lightboxImg" alt="项目界面高清预览"></div><div class="lightbox-foot"><a id="lightboxSource" href="#" target="_blank" rel="noopener noreferrer">前往 GitHub 原仓库查看 ↗</a></div></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="gemini-taxonomy.js"></script>
+  <script src="search-index.js"></script>
+  <script src="usage-modes.js"></script>
+  <script src="toolbox-share.js"></script>
+  <script src="discovery.js"></script>
+  <script src="search-coordinator.js"></script>
+  <script src="public-discovery-config.js"></script>
+  <script src="public-api.js"></script>
+  <script src="persistent-translator.js"></script>
+  <script src="dynamic-media-resolver.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

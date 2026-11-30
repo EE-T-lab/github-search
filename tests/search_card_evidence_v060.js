@@ -1,0 +1,12 @@
+'use strict';
+const assert=require('node:assert/strict');require('../search-index.js');
+const base={id:'acme/notes',repo:'acme/notes',name:'notes',full_name:'acme/notes',description:'A document manager.',features:[],topics:[]};
+const a={...base,card_content:{summary_zh:'研究笔记管理软件',features:['对文档进行全文检索'],alternative_to:[{target:'Notion',evidence_snippet:'Open source alternative to Notion'}],input_output:{status:'verified_from_evidence',input:'PDF',output:'Excel',evidence_snippet:'Convert PDF to Excel'}}};
+const rank=(items,q)=>RadarSearch.rank(items,q,'smart',[],()=>null,{sort:'relevance'});
+assert.ok(rank([a],'全文检索').length);
+assert.ok(rank([a],'Notion').length);
+assert.ok(rank([a],'PDF Excel').some(r=>r.tier<=2));
+const bad={...base,card_content:{alternative_to:[{target:'Notion'}],input_output:{status:'unknown',input:'PDF',output:'Excel'}}};
+assert.equal(rank([bad],'Notion').length,0);
+assert.equal(rank([bad],'PDF Excel').length,0);
+console.log('PASS structured card search evidence and unknown evidence exclusion');

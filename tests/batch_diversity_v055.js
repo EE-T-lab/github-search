@@ -1,0 +1,6 @@
+const assert=require('node:assert/strict'), D=require('../discovery.js');
+const make=(i,category='software',owner='same')=>({id:`${owner}/tool-${i}`,repo:`${owner}/tool-${i}`,source:`https://github.com/${owner}/tool-${i}`,description:'Create and visualize useful scientific data with an interactive application',features:['Create visual outputs'],topics:[category],category,stargazers_count:100,origin:'live_metadata'});
+const a=Array.from({length:12},(_,i)=>make(i));const b=Array.from({length:8},(_,i)=>make(i,'data','other'+i));const c=Array.from({length:8},(_,i)=>make(i,'dev','third'+i));
+const original=[...a,...b,...c];const mixed=D.balanceBatches(original);assert.equal(mixed.length,original.length);assert.deepEqual(new Set(mixed),new Set(original));assert(new Set(mixed.slice(0,8).map(x=>x.category)).size>=3);assert(new Set(mixed.slice(0,8).map(x=>x.repo.split('/')[0])).size>=4);assert.deepEqual(original.slice(0,12),a);
+const priority=a.map(x=>x.repo);assert.deepEqual(new Set(D.balanceBatches(original,{priority}).slice(0,12)),new Set(a));assert.deepEqual(D.balanceBatches([]),[]);assert.equal(D.balanceBatches(a).length,12);
+console.log('PASS soft batch diversity, original candidates preserved, fresh priority, empty and single-category pools');

@@ -1,0 +1,17 @@
+{
+  "schema_version": "v0.4.64.takedown_blocklist.v1",
+  "policy_note": "高风险项目过滤、人工复核队列与版权/安全下架名单。未经过独立安全审计的第三方软件绝不标注为绝对安全。",
+  "blocked_repos": [],
+  "high_risk_keywords": [
+    "stealer",
+    "infostealer",
+    "credential-harvester",
+    "ransomware",
+    "keylogger",
+    "rat-trojan",
+    "phishing-kit",
+    "drainer"
+  ],
+  "manual_review_queue": [],
+  "takedown_log": []
+}

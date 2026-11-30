@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict');
+require('../search-index.js');
+const S=RadarSearch;
+const q='就是我想做一个三体二创啥的';
+const intent=S.extractIntent(q);
+assert.equal(intent.isSentence,true);
+assert.ok(intent.terms.includes('三体'));
+assert.ok(intent.terms.includes('二创'));
+const plan=S.queryPlan(q);
+assert.ok(plan.groups.some(g=>g.key==='三体'));
+assert.ok(plan.groups.some(g=>g.key==='二创'));
+assert.ok(!plan.groups.some(g=>/就是|我想|做一个|啥的/.test(g.key)));
+assert.ok(S.compoundPlan(q).queries.includes('three body fanfiction'));
+const short=S.extractIntent('GIS');
+assert.equal(short.isSentence,false);
+assert.equal(S.queryPlan('GIS').groups.length,1);
+console.log('PASS natural-language intent extraction; short keyword behavior retained.');
