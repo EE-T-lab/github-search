@@ -1,43 +1,106 @@
-# Discovery Radar
+# ✳ Discovery Radar
 
-Discovery Radar 帮你持续探索 GitHub 上有趣、实用、小众和有新意的项目。用中文描述想做的事，或者从今日发现、场景、高星精选和近期推送开始浏览。
+### 用中文发现好用的开源项目
 
-**[打开 Discovery Radar](https://ee-t-lab.github.io/github-search/)** · [首次采集与部署通过](https://github.com/EE-T-lab/github-search/actions/runs/46425441712) · [查看更新状态](https://github.com/EE-T-lab/github-search/actions/workflows/refresh.yml)
+**说一句你想做的事，从 GitHub 上找到相关的软件、AI 工具和小众项目。**
 
-![Discovery Radar 正式站点首页](docs/screenshots/homepage.jpg)
+![live](https://img.shields.io/badge/online-live-2f6f5e?style=flat-square)
+![no signup](https://img.shields.io/badge/signup-not_required-2f6f5e?style=flat-square)
+![chinese](https://img.shields.io/badge/search-中文需求-2f6f5e?style=flat-square)
 
-## 你可以做什么
+**[▶ 立即在线使用](https://ee-t-lab.github.io/github-search/)**　|　**[添加到桌面](#三种打开方式)**　|　**[⬇ 下载 Windows 快捷入口](https://github.com/EE-T-lab/github-search/releases/download/v0.4.65-user.1/Discovery-Radar-Windows-Shortcut.zip)**　|　[English](README_EN.md)
 
-- 用中文、英文、项目名或 `owner/repo` 搜索。可以试试「本地录音转文字」「把 PDF 转成图片」或 `screen recording`。
-- 查看 GitHub 提供的项目简介、Stars、Forks 和更新时间，并打开原仓库或读取 README。
-- 从今日发现、场景、项目分类和随便探索浏览。点击「刷新发现」优先看新版快照和未浏览项目，点「换一批」继续探索。
-- 使用支持的浏览器把项目介绍翻译成中文，收藏、隐藏和对比项目，也能导出自己的工具箱。
+<a href="https://ee-t-lab.github.io/github-search/"><img src="docs/screenshots/home.jpg" width="100%" alt="Discovery Radar 首页：中文搜索框、今日发现与项目卡片"></a>
 
-## 数据与更新
+> 截图仅展示拍摄时的页面状态，项目数量与推荐内容会随采集更新。
 
-每个项目来自 `https://api.github.com`，项目页指向 `https://github.com/{owner}/{repo}`。GitHub Actions 使用仓库自动提供的 `GITHUB_TOKEN`，按新创建、近期开源活动、成熟项目、小众领域分路线采集。计划每 15 分钟运行一轮，GitHub 调度可能延迟。页面显示最近一次成功采集时间。
+## 三种打开方式
 
-主动搜索通过浏览器请求 GitHub 官方 REST API。中文搜索会提交原词，并在有英文扩展时再提交一次。获取下一页会继续请求 GitHub。刷新发现先从 Pages 读取已发布的快照，候选用完才发起有限的官方仓库查询。浏览现有候选无需 GitHub 登录，也不会消耗搜索额度。
+| 方式 | 状态 | 怎么做 |
+|---|---|---|
+| **在线使用**（推荐） | ✅ 已上线 | 点上方"立即在线使用"，浏览器直接打开，无需注册、无需安装 |
+| **添加到桌面** | ✅ 浏览器自带功能 | Edge：`…` → **应用** → **将此站点安装为应用**；若没有该入口，用 **更多工具 → 创建快捷方式** 并勾选"在窗口中打开"。Chrome：`⋮` → **保存并分享 → 创建快捷方式**，勾选"在窗口中打开" |
+| **Windows 快捷入口** | ✅ 已发布 | 下载 [ZIP](https://github.com/EE-T-lab/github-search/releases/download/v0.4.65-user.1/Discovery-Radar-Windows-Shortcut.zip) 解压后双击 `Discovery-Radar.url`；也可以直接下载 [单个 .url 文件](https://github.com/EE-T-lab/github-search/releases/download/v0.4.65-user.1/Discovery-Radar.url) 放到桌面 |
 
-匿名仓库搜索通常按来源 IP 每分钟最多 10 次，通用匿名 REST 额度通常为每小时 60 次，两者分别计算。网站另设短时请求预算，共享网络和 GitHub 的次级限制也可能使搜索暂时不可用。达到限制后，仍可继续浏览已加载的内容。 [GitHub 搜索 API](https://docs.github.com/en/rest/search/search) · [GitHub REST API 限流](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
+> **普通用户不需要安装 Python、Node.js 或任何运行环境。** 仓库页右侧的 **Source code (zip/tar.gz)** 是开发者源码，**不是**安装包，也不是本项目的用户版。
 
-## 本地运行与自行部署
+## 30 秒上手
 
-用 Python 3.11 或更新版运行以下命令，然后打开 [本地预览](http://127.0.0.1:8000)。
+1. 打开 [ee-t-lab.github.io/github-search](https://ee-t-lab.github.io/github-search/)
+2. 输入一句需求：`本地录音转文字` / `把 PDF 转成图片` / `找 Notion 的开源替代品`
+3. 点开项目查看 Star、更新时间与原始仓库；点 ☆ 收藏，下次在"我的收藏"继续
+
+## 一眼看懂
+
+<table>
+<tr>
+<td width="33%"><img src="docs/screenshots/search.jpg" width="100%" alt="中文需求搜索"><br><b>中文需求搜索</b><br>输入"本地录音转文字"，自动扩展 <code>offline speech to text</code> 等英文词，返回 GitHub 上的相关仓库。</td>
+<td width="33%"><img src="docs/screenshots/alternative.jpg" width="100%" alt="商业软件平替"><br><b>商业软件平替</b><br>"找 Notion 的开源替代品"，给出直接替代、相邻方案与配套工具，并提示不代表功能完全相同。</td>
+<td width="33%"><img src="docs/screenshots/explore.jpg" width="100%" alt="随便探索"><br><b>随便探索</b><br>没有目标时随机浏览项目，点"换一批"继续，优先展示尚未浏览的项目。</td>
+</tr>
+</table>
+
+## 已上线功能
+
+| 能力 | 状态 |
+|---|---|
+| 中文/英文需求搜索、仓库名搜索、英文关键词扩展 | ✅ 已上线 |
+| 今日发现、场景分类、高星精选、近期热门、近期推送、趣味与互动 | ✅ 已上线 |
+| 随便探索、换一批、连续浏览、隐藏不感兴趣 | ✅ 已上线 |
+| 商业软件平替意图探索 | ✅ 已上线（按用途匹配，不承诺功能完全相同） |
+| 收藏、对比、工具箱导出（网页 / Markdown / JSON） | ✅ 已上线 |
+| 手机浏览器访问 | ✅ 已上线 |
+| Edge / Chrome 创建桌面快捷方式 | ✅ 已上线（浏览器功能） |
+
+## 为什么明天还会回来
+
+- **今日发现每天换**：优先展示尚未浏览的项目，不是一成不变的热榜。
+- **随便探索像逛社区**：没有明确需求时，也能遇到没见过的东西。
+- **收藏能带走**：收藏、隐藏、对比，导出成网页 / Markdown / JSON。
+
+## 数据从哪来
+
+项目名称、简介、Star、Fork、更新时间和主题标签来自 GitHub 官方 REST API，每张卡片都能跳回原仓库核对。发现页读取 GitHub Actions 定时采集的云端快照，计划每 15 分钟一轮（cron 已配置，实际触发以 Actions 运行记录为准）；GitHub 调度可能延迟，页面会显示最近一次成功采集时间。主动搜索由浏览器直接请求 GitHub：匿名搜索通常按来源 IP 每分钟 10 次、通用 REST 每小时 60 次，达到限制后已加载内容仍可浏览。
+
+本站不承诺无限额度，也不覆盖 GitHub 全部项目；推荐结果来自公开仓库的元数据匹配，**不代表安全审计、质量背书或对项目许可证的确认**。
+
+## 隐私与版权
+
+无需注册，无统计追踪。收藏、浏览记录、隐藏列表和设置只保存在当前浏览器。搜索词会直接发送给 GitHub；GitHub Pages 作为托管方也可能按常规记录访问者 IP 等网络信息。导出的网页 / Markdown / JSON 会包含你选择导出的项目资料。项目名称与简介版权归原仓库，授权条款以原仓库为准。错误、下架与安全问题请通过仓库 Issues 或 [SECURITY.md](SECURITY.md) 反馈。Discovery Radar 是独立项目，与 GitHub, Inc. 无隶属或背书关系。
+
+## 下载
+
+- Windows 快捷入口（ZIP，含快捷方式与使用说明）：[Discovery-Radar-Windows-Shortcut.zip](https://github.com/EE-T-lab/github-search/releases/download/v0.4.65-user.1/Discovery-Radar-Windows-Shortcut.zip)
+- 单个快捷方式文件：[Discovery-Radar.url](https://github.com/EE-T-lab/github-search/releases/download/v0.4.65-user.1/Discovery-Radar.url)
+- 校验值：[SHA256SUMS.txt](https://github.com/EE-T-lab/github-search/releases/download/v0.4.65-user.1/SHA256SUMS.txt)
+- 全部版本：[Releases](https://github.com/EE-T-lab/github-search/releases)
+
+**说明**：上述文件是联网网页快捷入口，不是独立离线软件，也不是传统安装包；双击后由默认浏览器打开线上站点，断网时无法使用。
+
+## 官方入口
+
+- 线上站点：<https://ee-t-lab.github.io/github-search/>
+- GitHub 仓库：<https://github.com/EE-T-lab/github-search>
+- 数据更新状态：<https://github.com/EE-T-lab/github-search/actions/workflows/refresh.yml>
+- 安全与反馈：[SECURITY.md](SECURITY.md)
+
+## 开发者
+
+普通用户无需阅读本节。开发者请从源码开始，不要使用 Release 中的快捷方式包作为开发环境。
+
+构建、测试与部署说明：
 
 ```sh
 python tools/build_public_site.py --output _site
 python -m http.server 8000 --bind 127.0.0.1 --directory _site
 ```
 
-自行部署时，在 GitHub 仓库的 **Settings → Pages → Build and deployment** 选择 **GitHub Actions**，到 **Actions → Refresh and deploy** 运行一次 **Run workflow**。首次发布需要 Actions 成功采集至少一个仓库。免费 GitHub Pages 对公开仓库可用。 [GitHub Pages 部署说明](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
+自行部署时，在仓库 **Settings → Pages → Build and deployment** 选择 **GitHub Actions**，运行一次 **Refresh and deploy**。首次发布需要 Actions 成功采集至少一个仓库。
 
-## 隐私、版权与反馈
+## 许可证说明
 
-站点无需注册，无统计追踪。收藏、浏览记录、隐藏列表和设置保存在当前浏览器。搜索词直接发送到 GitHub，GitHub 可收到 IP 等常规网络信息。分享文件会包含你选择分享的项目资料。
+本仓库尚未选择开源许可证；GitHub 用户仍享有平台条款允许的查看和 Fork 权利，不授予额外的通用开源许可。
 
-项目名称和简介来自各 GitHub 仓库，版权与授权条款以原仓库为准。代码或元数据的公开可见性由其各自的权利状态决定。错误、安全问题和下架请求可通过本仓库 Issues 或 [安全说明](SECURITY.md) 反馈。Discovery Radar 是独立项目，与 GitHub 无隶属或背书关系。
+---
 
-## English
-
-Discovery Radar helps you discover useful, unusual, and creative GitHub projects. Browse the scheduled GitHub Actions snapshot or search public repositories directly with GitHub’s REST API. Discovery refresh checks Pages first, with a bounded live search when new candidates run out. Bookmarks, history, hidden repositories, and settings stay in your browser. Discovery Radar is independent of GitHub.
+<sub>Discovery Radar · 独立项目发现工具 · 非 GitHub 官方站点</sub>
