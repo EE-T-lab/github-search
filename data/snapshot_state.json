@@ -23,13 +23,21 @@
     "A_new:developer-tools:45d|q:10c645a3e9841930": 2,
     "B_active:privacy:14d|q:ff7b602426d04d30": 2,
     "C_mature:note-taking|q:f76c442944448bcf": 2,
-    "D_niche:game|q:795d5bf594966aa8": 2
+    "D_niche:game|q:795d5bf594966aa8": 2,
+    "A_new:global:90d|q:cdd2d64a362eebcb": 2,
+    "B_active:local-first:14d|q:243c151c7c142129": 2,
+    "C_mature:multimedia|q:7ef20c4341dee34c": 1,
+    "D_niche:audio|q:1d58fd44b04d99a3": 2,
+    "A_new:productivity:45d|q:9aa771a995410732": 2,
+    "B_active:open-data:14d|q:e5fe9a70ffeb7553": 2,
+    "C_mature:pdf|q:d2f0f0f4153fdd77": 2,
+    "D_niche:music|q:70d218e826147d18": 2
   },
   "lane_cursors": {
-    "A_new": 6,
-    "B_active": 6,
-    "C_mature": 6,
-    "D_niche": 6
+    "A_new": 1,
+    "B_active": 8,
+    "C_mature": 8,
+    "D_niche": 8
   },
-  "round_index": 24
+  "round_index": 32
 }
