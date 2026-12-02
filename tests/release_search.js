@@ -38,7 +38,7 @@ test('actively submits both Chinese and English terms; advances and deduplicates
  const state={query:'屏幕录制',mode:'smart',liveSeq:0,live:[],pool:[]};
  const mock=Coordinator.createCoordinator({
   getState:()=>state,canSearch:()=>true,patchState:p=>Object.assign(state,p),searchKey:()=>state.query,
-  expand:()=>['screen recording'],nameIntent:()=>false,onBusy:()=>{},onNotice:()=>{},
+  expand:()=>['screen recording'],nameIntent:()=>false,shouldExpand:async()=>true,onBusy:()=>{},onNotice:()=>{},
   onRender:()=>{state.pool=state.live;},
   fetchJson:async(url,body)=>{
    calls.push(body);
@@ -47,7 +47,7 @@ test('actively submits both Chinese and English terms; advances and deduplicates
   }
  });
  await mock.search();
- assert.deepEqual(calls.map(c=>[c.query,c.page,c.force]),[['屏幕录制',1,true],['screen recording',1,true]]);
+ assert.deepEqual(calls.map(c=>[c.query,c.page,c.force]),[['screen recording',1,true],['屏幕录制',1,false]]);
  assert.equal(state.live.length,3);assert.equal(state.liveSource,'live');
  await mock.search(true);await mock.search(true);
  assert.deepEqual(calls.slice(2).map(c=>[c.query,c.page]),[['屏幕录制',2],['screen recording',2]]);
@@ -110,4 +110,31 @@ test('directional PDF search prioritizes PDF-to-Word evidence',()=>{
  ];
  const ranked=globalThis.RadarSearch.rankLive(rows,new Set(rows.map(x=>x.id)),'PDF转Word','smart',['pdf to docx'],()=>null,{sort:'relevance'});
  assert.equal(ranked[0].item.name,'pdf2docx');
+});
+
+test('coordinator skips the fallback query when relevance is sufficient',async()=>{
+ const calls=[];
+ const state={query:'WebGPU着色器调试',mode:'smart',liveSeq:0,live:[],pool:[]};
+ const mock=Coordinator.createCoordinator({
+  getState:()=>state,canSearch:()=>true,patchState:p=>Object.assign(state,p),searchKey:()=>state.query,
+  expand:()=>['WebGPU shader debugger','WGSL shader debugging'],nameIntent:()=>false,
+  shouldExpand:async()=>false,onBusy:()=>{},onNotice:()=>{},onRender:()=>{},
+  fetchJson:async(url,body)=>{calls.push(body);return {r:{ok:true},j:{items:[{id:'sample/one'}],page:1,more:false,total:1}};}
+ });
+ await mock.search();
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].query,'WebGPU shader debugger');
+});
+
+test('coordinator never attempts fallback after rate limit',async()=>{
+ const calls=[];
+ const state={query:'Rust异步运行时可视化',mode:'smart',liveSeq:0,live:[],pool:[]};
+ const mock=Coordinator.createCoordinator({
+  getState:()=>state,canSearch:()=>true,patchState:p=>Object.assign(state,p),searchKey:()=>state.query,
+  expand:()=>['Rust async runtime','Tokio runtime visualization'],nameIntent:()=>false,
+  shouldExpand:async()=>true,onBusy:()=>{},onNotice:()=>{},onRender:()=>{},
+  fetchJson:async(url,body)=>{calls.push(body);return {r:{ok:true},j:{limited:true,status:'cooldown',items:[]}};}
+ });
+ await mock.search();
+ assert.equal(calls.length,1);
 });
