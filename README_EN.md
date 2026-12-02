@@ -8,6 +8,7 @@ No account. No install. Open the site and use it.
 
 ![live](https://img.shields.io/badge/online-live-2f6f5e?style=flat-square)
 ![no signup](https://img.shields.io/badge/signup-not_required-2f6f5e?style=flat-square)
+[![CI](https://github.com/EE-T-lab/github-search/actions/workflows/ci.yml/badge.svg)](https://github.com/EE-T-lab/github-search/actions/workflows/ci.yml)
 
 **[▶ Open Discovery Radar](https://ee-t-lab.github.io/github-search/)**　|　**[⬇ Download Windows shortcut](https://github.com/EE-T-lab/github-search/releases/download/v0.4.65-user.1/Discovery-Radar-Windows-Shortcut.zip)**　|　[中文说明](README.md)
 
@@ -22,6 +23,16 @@ No account. No install. Open the site and use it.
 - You want an open-source alternative to commercial software, but do not know where to start.
 
 It is not just a leaderboard, and not a hand-picked list. Every result comes from public GitHub repositories, and every card links back to the source.
+
+## How it differs from searching GitHub directly
+
+GitHub's own search depends on precise English keywords and returns a list of repositories. Discovery Radar adds three things:
+
+- **Turns a Chinese task into English keywords**: 「本地录音转文字」 becomes `offline speech to text`.
+- **Groups results by use case**: direct matches, adjacent tools and supporting tools, not a pile of same-named repositories.
+- **Gives you a changing discovery feed**: browse daily picks and random projects when you have no target.
+
+It is an entry layer for GitHub search. It does not replace GitHub or bypass its API limits.
 
 ## Start in 30 seconds
 
@@ -38,6 +49,12 @@ It is not just a leaderboard, and not a hand-picked list. Every result comes fro
 <td width="33%"><img src="docs/screenshots/explore.jpg" width="100%" alt="Random explore"><br><b>Browse with no goal</b><br>Explore random projects; "another batch" keeps going and prioritises ones you have not seen.</td>
 </tr>
 </table>
+
+## Who it is for
+
+**Good for**: people who know the task but not the English keywords; people looking for an open-source alternative to commercial software; people who want to browse with no goal.
+
+**Not for**: security audits or licence-compliance conclusions; searching private repositories; expecting every project to run out of the box.
 
 ## Live features
 
@@ -85,6 +102,18 @@ No account and no analytics. Bookmarks, history, hidden repositories and setting
 - All versions: [Releases](https://github.com/EE-T-lab/github-search)
 
 **Note**: these files are internet shortcuts to the live website. They are not standalone offline software and not a traditional installer; the default browser opens the site, and they cannot be used without network access.
+
+## FAQ
+
+**Do I need an account or an install?** No. Open it in a browser. The desktop shortcut and Windows shortcut are entry points, not installers.
+
+**Does it search private repositories?** No. Only public GitHub repositories.
+
+**How often is data refreshed?** The discovery feed is collected by GitHub Actions, scheduled every 15 minutes; actual runs depend on GitHub's scheduler. Live search queries GitHub directly.
+
+**Why do results sometimes shrink or fail?** GitHub's anonymous API is rate-limited, typically about 10 searches per minute and 60 REST requests per hour per IP. Try again later; already loaded content stays available.
+
+**Why does the shortcut not open?** It is only a URL shortcut and needs network access and a default browser. Being offline, changing the default browser, or file blocking will stop it.
 
 ## Official links
 

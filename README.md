@@ -9,6 +9,7 @@
 ![live](https://img.shields.io/badge/online-live-2f6f5e?style=flat-square)
 ![no signup](https://img.shields.io/badge/signup-not_required-2f6f5e?style=flat-square)
 ![chinese](https://img.shields.io/badge/search-中文需求-2f6f5e?style=flat-square)
+[![CI](https://github.com/EE-T-lab/github-search/actions/workflows/ci.yml/badge.svg)](https://github.com/EE-T-lab/github-search/actions/workflows/ci.yml)
 
 **[▶ 立即在线使用](https://ee-t-lab.github.io/github-search/)**　|　**[⬇ 下载 Windows 快捷入口](https://github.com/EE-T-lab/github-search/releases/download/v0.4.65-user.1/Discovery-Radar-Windows-Shortcut.zip)**　|　[English](README_EN.md)
 
@@ -23,6 +24,16 @@
 - 想要某个商业软件的开源替代，不知道从哪找、哪些只是「有点像」。
 
 它不是单纯的排行榜，也不是人工精选。所有结果都来自 GitHub 公开仓库，每张卡片都能跳回原仓库核对。
+
+## 和直接在 GitHub 搜有什么不同
+
+GitHub 自带的搜索更依赖准确的英文关键词，返回的是一串仓库。Discovery Radar 多做三件事：
+
+- **先把中文意图翻译成英文关键词**：你说「本地录音转文字」，它去搜 `offline speech to text`；
+- **按用途组织结果**：直接替代、相邻方案、配套工具放在一起，而不是一堆同名仓库；
+- **给一个每天变化的发现流**：没有明确目标时，也能浏览今日发现和随机项目。
+
+它仍然是 GitHub 搜索的入口层，不替代 GitHub，也不绕过 GitHub 的 API 限制。
 
 ## 30 秒上手
 
@@ -39,6 +50,12 @@
 <td width="33%"><img src="docs/screenshots/explore.jpg" width="100%" alt="随便探索"><br><b>没目标时，随便逛</b><br>随机浏览项目，点「换一批」继续，优先展示还没看过的。</td>
 </tr>
 </table>
+
+## 适合谁，不适合谁
+
+**适合**：知道要做什么、但卡在英文关键词的人；想找商业软件开源替代的人；没有明确目标、想随便逛的人。
+
+**不适合**：需要安全审计或许可证合规结论的人；想搜索私有仓库的人；要求每个项目都能直接运行的人。
 
 ## 已上线功能
 
@@ -86,6 +103,18 @@
 - 全部版本：[Releases](https://github.com/EE-T-lab/github-search/releases)
 
 **说明**：上述文件是联网网页快捷入口，不是独立离线软件，也不是传统安装包；双击后由默认浏览器打开线上站点，断网时无法使用。
+
+## 常见问题
+
+**需要注册或安装吗？** 不需要。浏览器打开就能用；添加到桌面和 Windows 快捷方式只是入口，不是安装包。
+
+**搜的是私有仓库吗？** 不是，只搜索 GitHub 公开仓库。
+
+**数据多久更新一次？** 发现流由 GitHub Actions 定时采集，计划每 15 分钟一轮，实际以 Actions 运行记录为准；主动搜索是实时请求 GitHub。
+
+**为什么有时结果变少或提示失败？** GitHub 匿名 API 有频率限制，通常按来源 IP 每分钟 10 次搜索、每小时 60 次 REST 请求；稍后再试即可，已加载内容仍可浏览。
+
+**双击快捷方式为什么打不开？** 它只是网址快捷方式，需要联网和默认浏览器；断网、改了默认浏览器或文件被拦截时都会打不开。
 
 ## 官方入口
 
