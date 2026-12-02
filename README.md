@@ -136,9 +136,9 @@ python -m http.server 8000 --bind 127.0.0.1 --directory _site
 
 自行部署时，在仓库 **Settings → Pages → Build and deployment** 选择 **GitHub Actions**，运行一次 **Refresh and deploy**。首次发布需要 Actions 成功采集至少一个仓库。
 
-## 许可证说明
+## 许可证
 
-本仓库尚未选择开源许可证；GitHub 用户仍享有平台条款允许的查看和 Fork 权利，不授予额外的通用开源许可。
+本项目采用 [MIT License](LICENSE)。你可以自由使用、修改、分发，包括商业使用，只需保留版权声明和许可证声明。软件按“原样”提供，不附带担保。
 
 ---
 

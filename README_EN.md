@@ -133,6 +133,6 @@ python -m http.server 8000 --bind 127.0.0.1 --directory _site
 
 For self-deployment, choose **GitHub Actions** in **Settings → Pages → Build and deployment** and run **Refresh and deploy** once. The first publish needs at least one successful collection.
 
-## Licence status
+## Licence
 
-This repository has not chosen an open-source licence. GitHub users retain the rights to view and fork permitted by GitHub's platform terms; no additional general open-source licence is granted.
+Released under the [MIT License](LICENSE). You may use, modify and distribute it, including commercially, provided the copyright and permission notices are retained. The software is provided "as is", without warranty.
