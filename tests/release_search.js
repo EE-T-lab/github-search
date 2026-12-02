@@ -138,3 +138,30 @@ test('coordinator never attempts fallback after rate limit',async()=>{
  await mock.search();
  assert.equal(calls.length,1);
 });
+
+test('technical anchors and product alternatives produce focused discovery plans',()=>{
+ require('../search-index.js');
+ const cases=[
+  ['WebGPU着色器调试','webgpu-shader-debugging','WebGPU shader'],
+  ['Rust异步运行时可视化','rust-async-runtime-visualization','Rust async runtime'],
+  ['高斯泼溅三维重建','gaussian-splatting-reconstruction','3D Gaussian Splatting'],
+  ['ChatGPT平替','chatgpt-alternative','ChatGPT alternative'],
+  ['微信平替','wechat-alternative','WeChat alternative']
+ ];
+ for(const [query,id,primary] of cases){
+  const plan=globalThis.RadarSearch.discoveryPlan(query);
+  assert.equal(plan?.id,id,query);
+  assert.equal(plan?.primaryQuery,primary,query);
+  assert(globalThis.RadarSearch.queryPlan(query).online.includes(primary.toLowerCase()),query);
+ }
+});
+
+test('existing Notion, MCP, GIS and exact-name paths remain recognized',()=>{
+ require('../search-index.js');
+ const notion=globalThis.RadarSearch.discoveryPlan('Notion平替');
+ assert.equal(notion?.id,'notion-alternative');
+ assert(globalThis.RadarSearch.queryPlan('MCP').online.includes('mcp'));
+ assert(globalThis.RadarSearch.queryPlan('GIS').online.includes('gis'));
+ assert.equal(globalThis.RadarSearch.nameIntent('ripgrep','name'),true);
+ assert.equal(globalThis.RadarSearch.nameIntent('BurntSushi/ripgrep','smart'),true);
+});
