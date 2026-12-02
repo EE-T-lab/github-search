@@ -293,6 +293,7 @@ function queryPlan(query,extraTerms=[]){
  for(const key of intent.constraints){const c=constraintRules.find(x=>x.key===key);if(c)addGroup({key:'限制:'+key,input:key,aliases:[key,...c.aliases],known:true,weight:0.45,optional:true,slot:'constraint'});}
  let online=[];const add=s=>{s=canon(s);if(s&&/^[a-z0-9][a-z0-9 .+#/-]*$/i.test(s)&&!stop.has(s)&&!online.includes(s))online.push(s);};
  for(let g of groups.filter(x=>!x.optional)){g.aliases.filter(x=>/^[a-z]/i.test(x)).slice(0,3).forEach(add);}
+ if(structured?.primaryQuery)add(structured.primaryQuery);
  for(const key of intent.constraints){const c=constraintRules.find(x=>x.key===key);c?.aliases.slice(0,1).forEach(add);}
  extraTerms.forEach(add);
  if(/(?:医学影像|医疗图像)分割/.test(q)){online=['medical imaging image segmentation',...online.filter(x=>x!=='medical imaging'&&x!=='image segmentation')];}
