@@ -2,11 +2,9 @@
   "pages": {
     "A_new:productivity:45d|q:9232de9d1df93cac": 2,
     "B_active:cli:14d|q:0f3711804b9c574b": 2,
-    "C_mature:productivity|q:71dbbb8261396231": 2,
     "D_niche:gis|q:7392fbadc899ddee": 2,
     "A_new:desktop-app:45d|q:2855b354f5a61c9b": 2,
     "B_active:webapp:14d|q:cabd67aa536d71bb": 2,
-    "C_mature:desktop-app|q:0dedbc243fd36e64": 2,
     "D_niche:astronomy|q:23baafff0f7a72c0": 2,
     "A_new:visualization:45d|q:5f30ead8958e0195": 1,
     "B_active:opensource:14d|q:9a2c611ccb4dd80d": 2,
@@ -31,13 +29,21 @@
     "A_new:productivity:45d|q:9aa771a995410732": 2,
     "B_active:open-data:14d|q:e5fe9a70ffeb7553": 2,
     "C_mature:pdf|q:d2f0f0f4153fdd77": 2,
-    "D_niche:music|q:70d218e826147d18": 2
+    "D_niche:music|q:70d218e826147d18": 2,
+    "A_new:desktop-app:45d|q:d9758805f789f466": 2,
+    "B_active:global:30d|q:30043ea90435220f": 2,
+    "C_mature:productivity|q:71dbbb8261396231": 3,
+    "D_niche:3d-printing|q:c8d1bb97f23ddcee": 2,
+    "A_new:visualization:45d|q:9edb64141cda0bc4": 1,
+    "B_active:cli:14d|q:f5c2b302dd9b82c9": 2,
+    "C_mature:desktop-app|q:0dedbc243fd36e64": 3,
+    "D_niche:robotics|q:a7273e83dd87ce79": 2
   },
   "lane_cursors": {
-    "A_new": 1,
-    "B_active": 8,
-    "C_mature": 8,
-    "D_niche": 8
+    "A_new": 3,
+    "B_active": 1,
+    "C_mature": 2,
+    "D_niche": 10
   },
-  "round_index": 32
+  "round_index": 40
 }
