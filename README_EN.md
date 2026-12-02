@@ -1,41 +1,41 @@
 # ✳ Discovery Radar
 
-### A Chinese-first radar for GitHub projects
+### Describe it in Chinese. Find an open-source project that does it.
 
-**Describe a task in plain language. Find related software, AI tools and overlooked projects on GitHub.**
+Type what you need in Chinese — `本地录音转文字`, `把 PDF 转成图片`, `Notion 的开源替代`. Discovery Radar expands it into English keywords GitHub understands, returns matching repositories, and shows stars, last update and a link to the original repo.
+
+No account. No install. Open the site and use it.
 
 ![live](https://img.shields.io/badge/online-live-2f6f5e?style=flat-square)
 ![no signup](https://img.shields.io/badge/signup-not_required-2f6f5e?style=flat-square)
 
-**[▶ Open Discovery Radar](https://ee-t-lab.github.io/github-search/)**　|　**[Add to desktop](#three-ways-to-open-it)**　|　**[⬇ Download Windows shortcut](https://github.com/EE-T-lab/github-search/releases/download/v0.4.65-user.1/Discovery-Radar-Windows-Shortcut.zip)**　|　[中文说明](README.md)
+**[▶ Open Discovery Radar](https://ee-t-lab.github.io/github-search/)**　|　**[⬇ Download Windows shortcut](https://github.com/EE-T-lab/github-search/releases/download/v0.4.65-user.1/Discovery-Radar-Windows-Shortcut.zip)**　|　[中文说明](README.md)
 
-<a href="https://ee-t-lab.github.io/github-search/"><img src="docs/screenshots/home.jpg" width="100%" alt="Discovery Radar home with Chinese search and daily picks"></a>
+<a href="https://ee-t-lab.github.io/github-search/"><img src="docs/screenshots/home.jpg" width="100%" alt="Discovery Radar home: a Chinese search box and project cards"></a>
 
-> Screenshots show the page as captured at that moment; project counts and picks change as data is refreshed.
+> The search box sits at the top: type a Chinese task, and the cards below are projects you can open.
 
-## Three ways to open it
+## What it solves
 
-| Way | Status | How |
-|---|---|---|
-| **Online** (recommended) | ✅ Live | Click the button above. No account, no install. |
-| **Add to desktop** | ✅ Browser feature | Edge: `…` → **Apps** → **Install this site as an app**; if unavailable, **More tools → Create shortcut** and enable "Open as window". Chrome: `⋮` → **Save and share → Create shortcut**, enable "Open as window". |
-| **Windows shortcut** | ✅ Published | Download the [ZIP](https://github.com/EE-T-lab/github-search/releases/download/v0.4.65-user.1/Discovery-Radar-Windows-Shortcut.zip), unzip and double-click `Discovery-Radar.url`; you can also download the [single .url file](https://github.com/EE-T-lab/github-search/releases/download/v0.4.65-user.1/Discovery-Radar.url). |
+- You know the task, but not the English keywords, so nothing comes up.
+- You get too many repositories and cannot tell which are still maintained.
+- You want an open-source alternative to commercial software, but do not know where to start.
 
-> End users do **not** need Python, Node.js or any runtime. **Source code (zip/tar.gz)** on the repository page is developer source — not an installer and not the user package.
+It is not just a leaderboard, and not a hand-picked list. Every result comes from public GitHub repositories, and every card links back to the source.
 
 ## Start in 30 seconds
 
 1. Open [ee-t-lab.github.io/github-search](https://ee-t-lab.github.io/github-search/)
-2. Type a task: `本地录音转文字` / `convert PDF to images` / `open-source Notion alternative`
-3. Open a project to check stars and last update; bookmark it to keep it in your local toolbox.
+2. Type a task: `本地录音转文字` / `把 PDF 转成图片` / `找 Notion 的开源替代品`
+3. Open a project to check stars and last update; click ☆ to keep it in your local toolbox.
 
 ## What you get
 
 <table>
 <tr>
-<td width="33%"><img src="docs/screenshots/search.jpg" width="100%" alt="Chinese task search"><br><b>Task search</b><br>Chinese queries are expanded with English terms such as <code>offline speech to text</code> and matched to repositories on GitHub.</td>
-<td width="33%"><img src="docs/screenshots/alternative.jpg" width="100%" alt="Open-source alternatives"><br><b>Software alternatives</b><br>Ask for "an open-source Notion alternative" and get direct matches, adjacent tools and supporting tools, with a "not feature-identical" note.</td>
-<td width="33%"><img src="docs/screenshots/explore.jpg" width="100%" alt="Random explore"><br><b>Random explore</b><br>Browse with no goal; "another batch" keeps going and prioritises projects you have not viewed.</td>
+<td width="33%"><img src="docs/screenshots/search.jpg" width="100%" alt="Chinese task search"><br><b>Search in Chinese</b><br>Type 「本地录音转文字」 and it expands to terms such as <code>offline speech to text</code>.</td>
+<td width="33%"><img src="docs/screenshots/alternative.jpg" width="100%" alt="Open-source alternatives"><br><b>Find an open-source alternative</b><br>Ask for 「Notion 的开源替代品」 and get direct matches, adjacent tools and supporting tools.</td>
+<td width="33%"><img src="docs/screenshots/explore.jpg" width="100%" alt="Random explore"><br><b>Browse with no goal</b><br>Explore random projects; "another batch" keeps going and prioritises ones you have not seen.</td>
 </tr>
 </table>
 
@@ -51,7 +51,17 @@
 | Mobile browser layout | ✅ Live |
 | Edge / Chrome desktop shortcut | ✅ Live (browser feature) |
 
-## Why people come back
+## Three ways to open it
+
+| Way | Status | How |
+|---|---|---|
+| **Online** (recommended) | ✅ Live | Click "Open Discovery Radar". No account, no install. |
+| **Add to desktop** | ✅ Browser feature | Edge: `…` → **Apps** → **Install this site as an app**; if unavailable, **More tools → Create shortcut** and enable "Open as window". Chrome: `⋮` → **Save and share → Create shortcut**, enable "Open as window". |
+| **Windows shortcut** | ✅ Published | Download the [ZIP](https://github.com/EE-T-lab/github-search/releases/download/v0.4.65-user.1/Discovery-Radar-Windows-Shortcut.zip), unzip and double-click `Discovery-Radar.url`; you can also download the [single .url file](https://github.com/EE-T-lab/github-search/releases/download/v0.4.65-user.1/Discovery-Radar.url). |
+
+> End users do **not** need Python, Node.js or any runtime. **Source code (zip/tar.gz)** on the repository page is developer source — not an installer and not the user package.
+
+## Not a one-off leaderboard
 
 - **Daily discovery rotates** and prioritises projects you have not viewed.
 - **Random explore feels like browsing a community**, not running a query.
@@ -72,7 +82,7 @@ No account and no analytics. Bookmarks, history, hidden repositories and setting
 - Windows shortcut (ZIP with the shortcut and a short guide): [Discovery-Radar-Windows-Shortcut.zip](https://github.com/EE-T-lab/github-search/releases/download/v0.4.65-user.1/Discovery-Radar-Windows-Shortcut.zip)
 - Single shortcut file: [Discovery-Radar.url](https://github.com/EE-T-lab/github-search/releases/download/v0.4.65-user.1/Discovery-Radar.url)
 - Checksums: [SHA256SUMS.txt](https://github.com/EE-T-lab/github-search/releases/download/v0.4.65-user.1/SHA256SUMS.txt)
-- All versions: [Releases](https://github.com/EE-T-lab/github-search/releases)
+- All versions: [Releases](https://github.com/EE-T-lab/github-search)
 
 **Note**: these files are internet shortcuts to the live website. They are not standalone offline software and not a traditional installer; the default browser opens the site, and they cannot be used without network access.
 
