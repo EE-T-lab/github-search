@@ -77,6 +77,14 @@
    while(cache.size>24)cache.delete(cache.keys().next().value);
    return value;
   }
+  function searchBudgetStatus(q,page=1,name=false,force=false){
+   const key=JSON.stringify([String(q||''),Number(page)||1,!!name]),old=cache.get(key),now=clock();
+   const cached=!!(!force&&old&&now-old.at<120000);
+   const holdUntil=Math.max(Number(read('hold:search'))||0,Number(read('hold'))||0);
+   const saved=read('history'),history=(Array.isArray(saved)?saved:[]).filter(t=>Number.isFinite(t)&&now-t>=0&&now-t<60000);
+   const limit=Math.min(9,reportedSearchLimit||6),remaining=Math.max(0,limit-history.length);
+   return {limit,used:history.length,remaining,cooldown:holdUntil>now,cooldownUntil:holdUntil||0,pending:!!pending.search,cached,canRequest:cached||(!pending.search&&holdUntil<=now&&remaining>0)};
+  }
   async function feed(body){
    const scene=typeof body.scene==='string'&&/^[a-z0-9_-]{1,32}$/i.test(body.scene)?body.scene:'';
    const lane=typeof body.lane==='string'&&/^(top|recent)$/.test(body.lane)?body.lane:'';
@@ -215,7 +223,7 @@
    known.set(repo.toLowerCase(),updated);
    return {item:updated,status:features.length?'已从 README 提取可核实的功能要点。':existingFeatures.length?'已保留已有功能说明。':'README 未提供可可靠提取的功能要点，继续显示仓库简介。'};
   }
-  return {async request(url,options={}){let b;try{b=JSON.parse(options.body||'{}');}catch{return reply({status:'请求格式无效。'},400);}if(!b||typeof b!=='object'||Array.isArray(b))return reply({status:'请求格式无效。'},400);let r;if(url==='/api/search'){let q=String(b.query||'').trim();const p=Number(b.page);if(!q||q.length>200||!/^([\p{L}\p{N} .+\-/])+$/u.test(q.replace(/ in:name$/,''))||!Number.isInteger(p)||p<1||p>10)return reply({status:'搜索条件无效。'},400);r=await search(q,p,'search',b.force===true,b.name===true&&!repoRE.test(q));}else if(url==='/api/feed')r=await feed(b);else if(url==='/api/repository')r=await repository(String(b.repo||''));else if(url==='/api/details')r=await detail(String(b.repo||''));else return reply({status:'此操作需要独立服务。'},400);return reply(r,r.error?502:200);},register(items){for(const x of items||[])if(x?.repo&&repoRE.test(x.repo)&&allowed(x.repo)&&!x.is_skill)known.set(x.repo.toLowerCase(),x);}};
+  return {searchBudgetStatus,async request(url,options={}){let b;try{b=JSON.parse(options.body||'{}');}catch{return reply({status:'请求格式无效。'},400);}if(!b||typeof b!=='object'||Array.isArray(b))return reply({status:'请求格式无效。'},400);let r;if(url==='/api/search'){let q=String(b.query||'').trim();const p=Number(b.page);if(!q||q.length>200||!/^([\p{L}\p{N} .+\-/])+$/u.test(q.replace(/ in:name$/,''))||!Number.isInteger(p)||p<1||p>10)return reply({status:'搜索条件无效。'},400);r=await search(q,p,'search',b.force===true,b.name===true&&!repoRE.test(q));}else if(url==='/api/feed')r=await feed(b);else if(url==='/api/repository')r=await repository(String(b.repo||''));else if(url==='/api/details')r=await detail(String(b.repo||''));else return reply({status:'此操作需要独立服务。'},400);return reply(r,r.error?502:200);},register(items){for(const x of items||[])if(x?.repo&&repoRE.test(x.repo)&&allowed(x.repo)&&!x.is_skill)known.set(x.repo.toLowerCase(),x);}};
  }
  const api={create};if(typeof module==='object'&&module.exports)module.exports=api;else root.RadarPublicApi=api;
 })(typeof window==='undefined'?globalThis:window);
