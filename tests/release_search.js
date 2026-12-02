@@ -50,7 +50,7 @@ test('actively submits both Chinese and English terms; advances and deduplicates
  assert.deepEqual(calls.map(c=>[c.query,c.page,c.force]),[['screen recording',1,true],['屏幕录制',1,false]]);
  assert.equal(state.live.length,3);assert.equal(state.liveSource,'live');
  await mock.search(true);await mock.search(true);
- assert.deepEqual(calls.slice(2).map(c=>[c.query,c.page]),[['屏幕录制',2],['screen recording',2]]);
+ assert.deepEqual(calls.slice(2).map(c=>[c.query,c.page]),[['screen recording',2],['屏幕录制',2]]);
  assert.equal(state.live.length,5);assert.equal(state.liveMore,false);
  await mock.search();
  assert.equal(calls.length,6);
