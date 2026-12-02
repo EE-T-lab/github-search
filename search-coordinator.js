@@ -25,6 +25,7 @@
       searchKey,
       expand,
       nameIntent,
+      shouldExpand = async () => false,
       fetchJson,
       onNotice,
       onBusy,
@@ -45,12 +46,14 @@
       const key = searchKey(), seq = st.liveSeq + 1, q = st.query.trim();
       const named = nameIntent(q, st.mode) || st.mode === 'name' || /^https?:\/\/github\.com\//i.test(q);
       const raw = sanitizeTerm(variant || (named ? q.replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/$/, '') : q), q);
-      const expanded = !variant && !named && /[\u3400-\u9fff]/.test(q)
-        ? expand(q).map(t => sanitizeTerm(t, '')).find(t => /^[a-z0-9]/i.test(t) && !/[\u3400-\u9fff]/.test(t) && t.toLowerCase() !== raw.toLowerCase())
-        : '';
+      const expandedTerms = !variant && !named && /[\u3400-\u9fff]/.test(q)
+        ? [...new Set(expand(q).map(t => sanitizeTerm(t, '')).filter(t => /^[a-z0-9]/i.test(t) && !/[\u3400-\u9fff]/.test(t) && t.toLowerCase() !== raw.toLowerCase()))]
+        : [];
+      const primary = expandedTerms[0] || raw;
+      const fallback = expandedTerms[1] || (primary !== raw ? raw : '');
       const previous = st.liveKey === key ? st.live : [];
-      const tracks = (next && st.liveKey === key ? (st.liveTracks || []).filter(t => t.more).slice(0,1)
-        : [...new Set([raw, expanded].filter(Boolean))].map(term => ({term, page: 0, name: named && !variant})));
+      const tracks = next && st.liveKey === key ? (st.liveTracks || []).filter(t => t.more).slice(0,1)
+        : [{term:primary,page:0,name:named&&!variant}];
       if (!tracks.length) return;
 
       patchState({liveSeq:seq, liveBusy:true, liveKey:key, live:previous});
@@ -75,6 +78,25 @@
           progress = progress.filter(t => t.term !== track.term);
           progress.push({...track, page:j.page || track.page+1, more:!!j.more, total:j.total ?? 0});
           successful.push({term:track.term,...j});
+          // A second query is a conditional recall fallback, not an automatic parallel track.
+          if(!next&&!variant&&!named&&fallback&&track.term===primary&&!j.incomplete){
+            let expandAgain=false;
+            try{expandAgain=await shouldExpand({query:q,mode:st.mode,items:j.items,expandedTerm:fallback,liveSeq:seq});}catch{}
+            if(!current())return;
+            if(expandAgain){
+              const second=await fetchJson('/api/search',{query:fallback,page:1,name:false,force:false});
+              if(!current())return;
+              if(!second.r.ok||second.j.limited||!Array.isArray(second.j.items)){
+                failed=second.j.status||'GitHub 补充检索未完成。';
+                if(second.j.limited)break;
+              }else{
+                items=mergeCandidates(items,second.j.items);
+                progress=progress.filter(t=>t.term!==fallback);
+                progress.push({term:fallback,page:second.j.page||1,more:!!second.j.more,total:second.j.total??0});
+                successful.push({term:fallback,...second.j});
+              }
+            }
+          }
         }
       } catch {
         failed = 'GitHub 查询未完成，请稍后重试。';
