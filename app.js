@@ -487,6 +487,13 @@ const searchCoordinator=RadarSearchCoordinator.createCoordinator({
  getState:()=>state, canSearch:()=>true, patchState:p=>Object.assign(state,p), searchKey, expand,
  nameIntent:(q,m)=>RadarSearch.nameIntent(q,m),
  fetchJson:async(url,body)=>{const r=await requestApi(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return {r,j:await r.json()};},
+ shouldExpand:async({query,mode,items,expandedTerm})=>{
+  const ids=new Set((items||[]).map(x=>String(x.id).toLowerCase()));
+  const ranked=RadarSearch.rankLive(items||[],ids,query,mode,expand(query),x=>({intro:x.description,lines:x.features,zh:[]}),{sort:'relevance'});
+  const strong=ranked.filter(x=>x.tier<=2).length;
+  const budget=publicApi.searchBudgetStatus(expandedTerm,1,false,false);
+  return strong<5&&budget.canRequest;
+ },
  mergeDetail:mergeCardDetails,
  onNotice:(msg,kind)=>notice(msg,kind),
  onBusy:b=>{if(b)$('resultsGrid').setAttribute('aria-busy','true');else $('resultsGrid').removeAttribute('aria-busy');$('moreButton').disabled=b;},
