@@ -401,6 +401,9 @@ function renderRelatedDiscovery(){
 }
 function render(reset=false){
  if(reset){state.pool=select();state.page=0}
+ const selectedUsage=state.usage;state.usage='all';const usageCandidates=select();state.usage=selectedUsage;
+ const usageCounts=RadarUsageModes.counts(usageCandidates);
+ if(selectedUsage!=='all'&&!usageCounts[selectedUsage]){state.usage='all';state.pool=select();}
  const rows=state.pool, shown=rows.slice(state.page*8,state.page*8+8);
  const dailyView=state.category==='daily'&&!state.explore&&!state.query,today=RadarDiscovery.localDay(),selectedDay=state.dailyDate||today;
  const discovering=!state.query&&state.category!=='saved'&&(!dailyView||selectedDay===today);
@@ -429,13 +432,13 @@ function render(reset=false){
   b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));
  });
  $('resourceFilters').hidden=state.category==='saved';
- const usageCounts=RadarUsageModes.counts(state.query?state.live:state.feedItems);
- $('usageFilters').hidden=state.category==='saved'||!usageCounts.all;
+ $('usageFilters').hidden=state.category==='saved'||!usageCounts.all||!(usageCounts.web+usageCounts.desktop+usageCounts.configured);
  document.querySelectorAll('[data-usage]').forEach(b=>{
   const active=b.dataset.usage===state.usage;
   b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));
   const labels={all:'全部',easy:'简单上手',web:'网页体验',desktop:'桌面应用',configured:'需要配置',unknown:'方式待核实'};
   const count=usageCounts[b.dataset.usage];
+  b.hidden=b.dataset.usage!=='all'&&(!Number.isInteger(count)||count===0);
   b.textContent=labels[b.dataset.usage]+(Number.isInteger(count)?' · '+count:'');
  });
  renderScene();
