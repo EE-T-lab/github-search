@@ -165,3 +165,20 @@ test('existing Notion, MCP, GIS and exact-name paths remain recognized',()=>{
  assert.equal(globalThis.RadarSearch.nameIntent('ripgrep','name'),true);
  assert.equal(globalThis.RadarSearch.nameIntent('BurntSushi/ripgrep','smart'),true);
 });
+
+test('search budget preflight exposes remaining budget, cache and cooldown without spending requests',async()=>{
+ const state=new Map();let calls=0;
+ const api=Api.create({plans:{},wait:async()=>{},read:k=>state.get(k),write:(k,v)=>state.set(k,v),
+  fetcher:async()=>{calls++;return new Response(JSON.stringify({total_count:1,items:[sample('budget')]}));}});
+ const before=api.searchBudgetStatus('budget-query',1,false,false);
+ assert.equal(before.limit,6);assert.equal(before.used,0);assert.equal(before.remaining,6);
+ assert.equal(before.canRequest,true);
+ await api.request('/api/search',{body:JSON.stringify({query:'budget-query',page:1,force:true})});
+ const cached=api.searchBudgetStatus('budget-query',1,false,false);
+ assert.equal(cached.cached,true);assert.equal(cached.canRequest,true);
+ assert.equal(cached.used,1);assert.equal(cached.remaining,5);
+ state.set('hold:search',Date.now()+30000);
+ const cooling=api.searchBudgetStatus('other-query',1,false,false);
+ assert.equal(cooling.cooldown,true);assert.equal(cooling.canRequest,false);
+ assert.equal(calls,1);
+});
