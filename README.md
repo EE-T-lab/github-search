@@ -1,42 +1,42 @@
 # ✳ Discovery Radar
 
-### 用中文发现好用的开源项目
+### 用一句中文，找到能用的开源项目
 
-**说一句你想做的事，从 GitHub 上找到相关的软件、AI 工具和小众项目。**
+输入你想做的事，比如「本地录音转文字」「把 PDF 转成图片」「Notion 的开源替代」，它会自动扩展成 GitHub 能识别的英文关键词，返回相关仓库，并附上 Star 数、最近更新时间和原仓库链接。
+
+不用注册，不用安装，打开网页就能用。
 
 ![live](https://img.shields.io/badge/online-live-2f6f5e?style=flat-square)
 ![no signup](https://img.shields.io/badge/signup-not_required-2f6f5e?style=flat-square)
 ![chinese](https://img.shields.io/badge/search-中文需求-2f6f5e?style=flat-square)
 
-**[▶ 立即在线使用](https://ee-t-lab.github.io/github-search/)**　|　**[添加到桌面](#三种打开方式)**　|　**[⬇ 下载 Windows 快捷入口](https://github.com/EE-T-lab/github-search/releases/download/v0.4.65-user.1/Discovery-Radar-Windows-Shortcut.zip)**　|　[English](README_EN.md)
+**[▶ 立即在线使用](https://ee-t-lab.github.io/github-search/)**　|　**[⬇ 下载 Windows 快捷入口](https://github.com/EE-T-lab/github-search/releases/download/v0.4.65-user.1/Discovery-Radar-Windows-Shortcut.zip)**　|　[English](README_EN.md)
 
-<a href="https://ee-t-lab.github.io/github-search/"><img src="docs/screenshots/home.jpg" width="100%" alt="Discovery Radar 首页：中文搜索框、今日发现与项目卡片"></a>
+<a href="https://ee-t-lab.github.io/github-search/"><img src="docs/screenshots/home.jpg" width="100%" alt="Discovery Radar 首页：一个中文搜索框和项目卡片"></a>
 
-> 截图仅展示拍摄时的页面状态，项目数量与推荐内容会随采集更新。
+> 首页最上方是搜索框：输入一句中文需求，下面就是可以点开的项目卡片。
 
-## 三种打开方式
+## 它解决什么问题
 
-| 方式 | 状态 | 怎么做 |
-|---|---|---|
-| **在线使用**（推荐） | ✅ 已上线 | 点上方"立即在线使用"，浏览器直接打开，无需注册、无需安装 |
-| **添加到桌面** | ✅ 浏览器自带功能 | Edge：`…` → **应用** → **将此站点安装为应用**；若没有该入口，用 **更多工具 → 创建快捷方式** 并勾选"在窗口中打开"。Chrome：`⋮` → **保存并分享 → 创建快捷方式**，勾选"在窗口中打开" |
-| **Windows 快捷入口** | ✅ 已发布 | 下载 [ZIP](https://github.com/EE-T-lab/github-search/releases/download/v0.4.65-user.1/Discovery-Radar-Windows-Shortcut.zip) 解压后双击 `Discovery-Radar.url`；也可以直接下载 [单个 .url 文件](https://github.com/EE-T-lab/github-search/releases/download/v0.4.65-user.1/Discovery-Radar.url) 放到桌面 |
+- 知道想做什么，但不知道对应的英文关键词，搜不出来；
+- 搜到一堆项目，不知道哪个还在维护、最近有没有更新；
+- 想要某个商业软件的开源替代，不知道从哪找、哪些只是「有点像」。
 
-> **普通用户不需要安装 Python、Node.js 或任何运行环境。** 仓库页右侧的 **Source code (zip/tar.gz)** 是开发者源码，**不是**安装包，也不是本项目的用户版。
+它不是单纯的排行榜，也不是人工精选。所有结果都来自 GitHub 公开仓库，每张卡片都能跳回原仓库核对。
 
 ## 30 秒上手
 
 1. 打开 [ee-t-lab.github.io/github-search](https://ee-t-lab.github.io/github-search/)
 2. 输入一句需求：`本地录音转文字` / `把 PDF 转成图片` / `找 Notion 的开源替代品`
-3. 点开项目查看 Star、更新时间与原始仓库；点 ☆ 收藏，下次在"我的收藏"继续
+3. 点开项目查看 Star、更新时间与原始仓库；点 ☆ 收藏，下次在「我的收藏」继续
 
 ## 一眼看懂
 
 <table>
 <tr>
-<td width="33%"><img src="docs/screenshots/search.jpg" width="100%" alt="中文需求搜索"><br><b>中文需求搜索</b><br>输入"本地录音转文字"，自动扩展 <code>offline speech to text</code> 等英文词，返回 GitHub 上的相关仓库。</td>
-<td width="33%"><img src="docs/screenshots/alternative.jpg" width="100%" alt="商业软件平替"><br><b>商业软件平替</b><br>"找 Notion 的开源替代品"，给出直接替代、相邻方案与配套工具，并提示不代表功能完全相同。</td>
-<td width="33%"><img src="docs/screenshots/explore.jpg" width="100%" alt="随便探索"><br><b>随便探索</b><br>没有目标时随机浏览项目，点"换一批"继续，优先展示尚未浏览的项目。</td>
+<td width="33%"><img src="docs/screenshots/search.jpg" width="100%" alt="中文需求搜索"><br><b>说中文，也能搜</b><br>输入「本地录音转文字」，自动扩展 <code>offline speech to text</code> 等英文词。</td>
+<td width="33%"><img src="docs/screenshots/alternative.jpg" width="100%" alt="商业软件平替"><br><b>找商业软件的开源替代</b><br>「找 Notion 的开源替代品」，给出直接替代、相邻方案与配套工具。</td>
+<td width="33%"><img src="docs/screenshots/explore.jpg" width="100%" alt="随便探索"><br><b>没目标时，随便逛</b><br>随机浏览项目，点「换一批」继续，优先展示还没看过的。</td>
 </tr>
 </table>
 
@@ -52,7 +52,17 @@
 | 手机浏览器访问 | ✅ 已上线 |
 | Edge / Chrome 创建桌面快捷方式 | ✅ 已上线（浏览器功能） |
 
-## 为什么明天还会回来
+## 三种打开方式
+
+| 方式 | 状态 | 怎么做 |
+|---|---|---|
+| **在线使用**（推荐） | ✅ 已上线 | 点上方「立即在线使用」，浏览器直接打开，无需注册、无需安装 |
+| **添加到桌面** | ✅ 浏览器自带功能 | Edge：`…` → **应用** → **将此站点安装为应用**；若没有该入口，用 **更多工具 → 创建快捷方式** 并勾选「在窗口中打开」。Chrome：`⋮` → **保存并分享 → 创建快捷方式**，勾选「在窗口中打开」 |
+| **Windows 快捷入口** | ✅ 已发布 | 下载 [ZIP](https://github.com/EE-T-lab/github-search/releases/download/v0.4.65-user.1/Discovery-Radar-Windows-Shortcut.zip) 解压后双击 `Discovery-Radar.url`；也可以直接下载 [单个 .url 文件](https://github.com/EE-T-lab/github-search/releases/download/v0.4.65-user.1/Discovery-Radar.url) 放到桌面 |
+
+> **普通用户不需要安装 Python、Node.js 或任何运行环境。** 仓库页右侧的 **Source code (zip/tar.gz)** 是开发者源码，**不是**安装包，也不是本项目的用户版。
+
+## 不是一次性热榜
 
 - **今日发现每天换**：优先展示尚未浏览的项目，不是一成不变的热榜。
 - **随便探索像逛社区**：没有明确需求时，也能遇到没见过的东西。
