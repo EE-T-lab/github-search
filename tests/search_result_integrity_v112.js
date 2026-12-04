@@ -1,6 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
-const S=require('../search-index.js');
+require('../search-index.js');
+const S=globalThis.RadarSearch;
 const Api=require('../public-api.js');
 async function main(){
  const candidates=[
