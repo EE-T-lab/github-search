@@ -14,11 +14,9 @@
     "D_niche:creative-coding|q:cc6da9c1e46dd2c2": 2,
     "A_new:science:45d|q:fb8472c7b5b57fbe": 1,
     "B_active:terminal:14d|q:c0b5c8e2cc1b2b2d": 2,
-    "C_mature:self-hosted|q:111bc0355a8c5619": 2,
     "D_niche:generative-art|q:734a1495c2a85657": 2,
     "A_new:developer-tools:45d|q:10c645a3e9841930": 2,
     "B_active:privacy:14d|q:ff7b602426d04d30": 2,
-    "C_mature:note-taking|q:f76c442944448bcf": 2,
     "D_niche:game|q:795d5bf594966aa8": 2,
     "A_new:global:90d|q:cdd2d64a362eebcb": 2,
     "B_active:local-first:14d|q:243c151c7c142129": 2,
@@ -43,13 +41,21 @@
     "A_new:science:45d|q:f5b20f76ba07b6c4": 1,
     "B_active:opensource:14d|q:ecdb3bd4deded88d": 2,
     "C_mature:automation|q:183da6e1ae715849": 3,
-    "D_niche:simulation|q:22d9a37cbcfcebcc": 2
+    "D_niche:simulation|q:22d9a37cbcfcebcc": 2,
+    "A_new:developer-tools:45d|q:bf8c0bc68b608963": 2,
+    "B_active:utility:14d|q:76f9bb5c2e74466d": 2,
+    "C_mature:self-hosted|q:111bc0355a8c5619": 3,
+    "D_niche:visualization|q:8ed99d0b16f02158": 2,
+    "A_new:global:90d|q:fcf2b839aad38003": 2,
+    "B_active:terminal:14d|q:384de78fabada1c4": 2,
+    "C_mature:note-taking|q:f76c442944448bcf": 1,
+    "D_niche:education|q:9b17589960d82312": 2
   },
   "lane_cursors": {
-    "A_new": 5,
-    "B_active": 3,
-    "C_mature": 4,
-    "D_niche": 12
+    "A_new": 7,
+    "B_active": 5,
+    "C_mature": 6,
+    "D_niche": 14
   },
-  "round_index": 48
+  "round_index": 56
 }
