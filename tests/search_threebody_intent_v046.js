@@ -27,5 +27,7 @@ assert.ok(liveRanked.some(x=>x.item.id==='x/threebody-game'),'verified fan game 
 assert.ok(!liveRanked.some(x=>x.item.id==='x/threebody-physics'),'physics-only three-body result must not leak into fan-work results');
 assert.ok(!liveRanked.some(x=>x.item.id==='x/unrelated'),'unrelated metadata-only result must not leak into strict fan-work results');
 const ordinary=S.rankLive([{id:'x/unverified',full_name:'x/unverified',name:'unverified',description:'A tool without visible detail'}],new Set(['x/unverified']),'screen recording','smart',[],()=>null,{sort:'relevance'});
-assert.equal(ordinary[0]?.tier,5,'ordinary queries must retain explicitly labelled unverified GitHub candidates');
+assert.equal(ordinary.length,0,'unverified GitHub candidates must not enter default search results');
+const unverified=S.rankLive([{id:'x/unverified',full_name:'x/unverified',name:'unverified',description:'A tool without visible detail'}],new Set(['x/unverified']),'screen recording','smart',[],()=>null,{sort:'relevance',includeUnverified:true});
+assert.equal(unverified[0]?.tier,5,'unverified candidates remain available only through an explicit opt-in path');
 console.log('PASS: subject + creation intent; strict evidence blocks physics-only and unrelated live candidates while preserving verified fan works and ordinary unverified candidates.');

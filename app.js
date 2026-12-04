@@ -8,7 +8,7 @@ const state={
  liveSource:'', liveCheckedAt:'', compareIds:local('dr0412_compare_ids',[]), compareOpen:false,
  scene:'everyday', sceneMatches:new Map(), explore:false, hiddenRepos:local('dr047_hidden_repos',[]),
  discoverySeen:local('dr046_discovery_seen',[]), seenAt:local('dr051_seen_at',{}), trendMode:'', category:'daily',
- resource:'all', mode:'smart', query:'', activeDiscoveryLane:'direct', activeDiscoveryQuery:'', sort:'relevance', matches:new Map(),
+ resource:'all', mode:'smart', query:'', activeDiscoveryLane:'direct', activeDiscoveryQuery:'', sort:'relevance', matches:new Map(), unverifiedMatches:[],
  page:0, pool:[], saved:RadarToolboxShare.loadUnifiedSaved(localStorage), usage:'all', translations:local('dr040_translations',{}),
  queryTranslations:local('dr044_query_translations',{}), resetSeenConfirmUntil:0, resetSeenTimer:null
 };
@@ -179,11 +179,13 @@ function select({unseen=false,priority=[]}={}){
   const terms=direction?[]:expand(state.query);
   const ranked=RadarSearch.rankLive(rows,new Set(rows.map(x=>x.id.toLowerCase())),direction||state.query,state.mode,terms,
    x=>({intro:state.translations[x.id]?.description||x.description,lines:x.features,zh:state.translations[x.id]?.features||[]}),
-   {sort:state.sort,metric:(x,f)=>RadarSearch.metrics(metricRecord(x),f)},direction?'':state.queryTranslations[state.query]||'');
-  state.matches=new Map(ranked.map(r=>[r.item.id,r]));
-  const rankedIds=new Set(ranked.map(r=>r.item.id));
-  return [...ranked.map(r=>r.item),...rows.filter(x=>!rankedIds.has(x.id))];
+   {sort:state.sort,includeUnverified:true,metric:(x,f)=>RadarSearch.metrics(metricRecord(x),f)},direction?'':state.queryTranslations[state.query]||'');
+  const verified=ranked.filter(r=>r.tier<5);
+  state.unverifiedMatches=ranked.filter(r=>r.tier===5).slice(0,100);
+  state.matches=new Map(verified.map(r=>[r.item.id,r]));
+  return verified.map(r=>r.item);
  }
+ state.unverifiedMatches=[];
  if(state.category==='saved')return rows;
  if(!state.explore&&state.category==='top')rows=rows.filter(x=>metricValue(x)>=1000).sort((a,b)=>metricValue(b)-metricValue(a));
  else if(!state.explore&&state.category==='scene'){
@@ -364,7 +366,7 @@ function renderSearchIntentSummary(){const panel=$('searchIntentSummary');if(!pa
 function card(x){
  const t=textBlock(x),content=cardContent(x,t),url=safe(x.html_url),source=safe(x.source),home=safe(x.homepage);
  const saved=state.saved.some(y=>y.id===x.id),match=state.query?state.matches.get(x.id):null;
- const matchText=match?`${match.layer==='tools'||state.activeDiscoveryQuery&&state.activeDiscoveryLane==='tools'?'辅助工具 · 非主题专属 · ':match.layer==='adjacent'||state.activeDiscoveryQuery&&state.activeDiscoveryLane==='adjacent'?'延伸方向 · 非主题专属 · ':''}${(state.mode==='name'?['名称精确匹配','名称部分匹配','拼写接近'][match.tier]:['名称精确匹配','功能匹配','部分需求匹配','关联结果','词组接近','原站候选 · 待核查'][match.tier])} · ${match.evidence.slice(0,3).join(' / ')}`:'';
+ const matchText=match?`${match.layer==='tools'||state.activeDiscoveryQuery&&state.activeDiscoveryLane==='tools'?'辅助工具 · 非主题专属 · ':match.layer==='adjacent'||state.activeDiscoveryQuery&&state.activeDiscoveryLane==='adjacent'?'延伸方向 · 非主题专属 · ':''}${(state.mode==='name'?['仓库名完全匹配','仓库名部分匹配','拼写接近'][match.tier]:['仓库名完全匹配','功能匹配','部分需求匹配','关联结果','词组接近','原站候选 · 待核查'][match.tier])} · ${match.evidence.slice(0,3).join(' / ')}`:'';
  const daily=state.category==='daily'&&!state.explore&&!state.query,isToday=!state.dailyDate||state.dailyDate===RadarDiscovery.localDay();
  const lead=daily&&isToday&&state.page===0&&state.resource==='all'&&state.pool[0]?.id===x.id;
  const featureBlock=content.features.length?`<div class="repo-features"><strong class="features-label">它能帮你做什么</strong><ul>${content.features.map(f=>`<li>${E(f)}</li>`).join('')}</ul></div>`:'';
@@ -446,7 +448,7 @@ function render(reset=false){
  const nameLike=!!state.query&&RadarSearch.nameIntent(state.query,state.mode);
  const exactCount=state.query?rows.filter(x=>RadarSearch.exactName(x,state.query)).length:0;
  $('searchMatchNotice').hidden=!state.query||(!exactCount&&!nameLike);
- $('searchMatchNotice').textContent=exactCount?`找到 ${exactCount} 个名称完全匹配的项目。`:'当前结果没有完全同名的仓库。';
+ $('searchMatchNotice').textContent=nameLike?(exactCount?`找到 ${exactCount} 个仓库名匹配候选；已优先检索非 fork 仓库并按 Star 排序。同名不代表官方。`:'当前没有仓库名匹配的候选。'):(exactCount?`找到 ${exactCount} 个仓库名完全匹配的项目。`:'当前结果没有完全同名的仓库。');
  renderSearchIntentSummary();renderRelatedDiscovery();
  $('githubSearchLink').href='https://github.com/search?type=repositories&q='+encodeURIComponent(state.query);
  $('resultCount').textContent=`${rows.length} 项 · ${rows.length?state.page+1:0}/${Math.ceil(rows.length/8)} 批`;
@@ -474,7 +476,12 @@ function render(reset=false){
  $('exploreButton').classList.toggle('active',state.explore);
  if(state.category!=='saved')rememberSeen(shown);
  const emptyTitle=state.liveBusy?'正在搜索 GitHub':state.feedBusy?'正在读取最新云端数据':discovering?'当前没有可展示的候选':'暂未找到匹配项目';
- $('resultsGrid').innerHTML=shown.length?shown.map(card).join(''):`<div class="empty-state"><div class="empty-icon">✳</div><h3>${emptyTitle}</h3><p>${discovering?'可以刷新发现或搜索 GitHub 公开仓库。':'可以调整筛选或打开 GitHub 原站。'}</p></div>`;
+ $('resultsGrid').innerHTML=shown.length?shown.map(card).join(''):`<div class="empty-state"><div class="empty-icon">✳</div><h3>${state.query&&state.unverifiedMatches.length?'没有找到足够相关的项目':emptyTitle}</h3><p>${state.query&&state.unverifiedMatches.length?'可展开下方待核查候选；这些项目尚未验证与当前需求相关。':discovering?'可以刷新发现或搜索 GitHub 公开仓库。':'可以调整筛选或打开 GitHub 原站。'}</p></div>`;
+ const unverifiedPanel=$('unverifiedCandidates'),unverifiedList=$('unverifiedList'),unverifiedSummary=$('unverifiedSummary');
+ const unverified=state.query?state.unverifiedMatches:[];
+ unverifiedPanel.hidden=!unverified.length;
+ unverifiedSummary.textContent=`查看待核查候选（${unverified.length}）· 尚未验证与当前需求相关`;
+ unverifiedList.innerHTML=unverified.slice(0,20).map(r=>{const x=r.item;return `<article class="unverified-item"><div><a href="${E(safe(x.html_url))}" target="_blank" rel="noopener noreferrer">${E(x.name)}</a><span>${E(x.full_name)}</span></div><p>${E(x.description||'暂无仓库简介')}</p><small>GitHub 原站检索命中，但现有简介与功能证据不足；可能与当前需求无关。</small></article>`}).join('');
  bindCardMediaFallbacks();renderCompare();
  $('exportSaved').hidden=state.category!=='saved';
  $('exportSaved').disabled=!state.saved.some(officialRecord);

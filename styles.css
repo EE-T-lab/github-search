@@ -500,3 +500,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
  .sidebar .explore-nav-button[aria-pressed="true"]{background:#e1efe6;border-color:var(--mint-dark)}
 }
 @media(max-width:700px){.app-shell .repo-card{padding:15px}.repo-title a{font-size:15px}.cards-grid{gap:12px}.results-header h2{font-size:23px}.hero{min-height:190px}.card-media img{max-height:235px}}
+
+/* Unverified GitHub hits are intentionally separated from recommended search results. */
+.unverified-candidates{margin:14px 0 8px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);color:var(--muted)}
+.unverified-candidates>summary{cursor:pointer;font-size:12px;font-weight:650;color:var(--muted);list-style-position:inside}
+.unverified-candidates[open]>summary{color:var(--text);margin-bottom:10px}
+.unverified-list{display:grid;gap:8px}
+.unverified-item{padding:10px 12px;border:1px solid var(--line-soft);border-radius:9px;background:var(--panel)}
+.unverified-item>div{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+.unverified-item a{color:var(--text);font-size:12px;font-weight:650}
+.unverified-item span,.unverified-item small{color:var(--muted);font-size:10px}
+.unverified-item p{margin:5px 0;font-size:11px;line-height:1.55;color:var(--muted)}
