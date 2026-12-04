@@ -13,8 +13,9 @@ async function main(){
  assert.equal(named[0].evidence[0],'仓库名完全匹配');
  const noEvidence=[{id:'x/no-evidence',full_name:'x/no-evidence',name:'no-evidence',description:'An unrelated project'}];
  assert.equal(S.rankLive(noEvidence,new Set(noEvidence.map(x=>x.id)),'download manager','smart',[],()=>null,{sort:'relevance'}).length,0);
- const included=S.rankLive(noEvidence,new Set(noEvidence.map(x=>x.id)),'download manager','smart',[],()=>null,{sort:'relevance',includeUnverified:true});
- assert.equal(included[0]?.tier,5);
+ assert.equal(S.rankLive(noEvidence,new Set(noEvidence.map(x=>x.id)),'download manager','smart',[],()=>null,{sort:'relevance',includeUnverified:true}).length,0,'explicit unverified opt-in must not bypass a strict task intent');
+ const included=S.rankLive(noEvidence,new Set(noEvidence.map(x=>x.id)),'screen recording','smart',[],()=>null,{sort:'relevance',includeUnverified:true});
+ assert.equal(included[0]?.tier,5,'ordinary searches may expose unverified candidates only through explicit opt-in');
  const calls=[];
  const api=Api.create({plans:{},wait:async()=>{},read:()=>null,write:()=>{},fetcher:async raw=>{
   const u=new URL(raw);calls.push(u);
