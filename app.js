@@ -113,26 +113,32 @@ async function readTakedowns(){
   return true;
  }catch{return false;}
 }
-async function readSnapshot(){
- const response=await fetch('data/live_feed_snapshot.json',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
- if(!response.ok)throw Error('快照 HTTP '+response.status);
- const snapshot=await response.json();
- const published=!!snapshot.count||snapshot.emptied_by_takedowns===true;
- if(snapshot.schema_version!=='discovery_radar.live_snapshot.v3'||snapshot.collector!=='github_actions'||snapshot.api_source!==officialApi||
+function validSnapshot(snapshot){
+ const published=!!snapshot?.count||snapshot?.emptied_by_takedowns===true;
+ if(snapshot?.schema_version!=='discovery_radar.live_snapshot.v3'||snapshot?.collector!=='github_actions'||snapshot?.api_source!==officialApi||
   !Array.isArray(snapshot.items)||snapshot.count!==snapshot.items.length||
   (published&&(!/^[0-9a-f]{20}$/.test(snapshot.revision)||!Number.isFinite(Date.parse(snapshot.last_success_at))||
-    snapshot.items.some(x=>!canonicalRepo(x)||x.api_source!==officialApi||x.api_url!==officialApi+'/repos/'+x.repo))))
-  throw Error('快照来源或格式无法验证');
+    snapshot.items.some(x=>!canonicalRepo(x)||x.api_source!==officialApi||x.api_url!==officialApi+'/repos/'+x.repo))))return false;
  const previous=state.snapshotMeta;
- if(previous?.last_success_at&&(!published||Date.parse(snapshot.last_success_at)<Date.parse(previous.last_success_at)))throw Error('快照版本早于已加载版本');
- if(previous&&previous.revision===snapshot.revision)return {changed:false,fresh:[]};
+ if(previous?.last_success_at&&(!published||Date.parse(snapshot.last_success_at)<Date.parse(previous.last_success_at)))return false;
+ return true;
+}
+async function readSnapshot(){
+ const url=new URL('data/live_feed_snapshot.json',location.href).href;
+ const loaded=await RadarSnapshotCache.readWithFallback(url,{fetcher:(u,o)=>fetch(u,o),requestOptions:()=>({signal:AbortSignal.timeout(10000)}),validate:async response=>{try{return validSnapshot(await response.json())}catch{return false}}});
+ const snapshot=await loaded.response.json();
+ if(!validSnapshot(snapshot))throw Error('快照来源或格式无法验证');
+ const cached=loaded.source==='cache';
+ const published=!!snapshot.count||snapshot.emptied_by_takedowns===true;
+ const previous=state.snapshotMeta;
+ if(previous&&previous.revision===snapshot.revision)return {changed:false,fresh:[],cached};
  const known=new Set(state.feedItems.map(x=>x.repo.toLowerCase()));
  const rows=snapshot.items.filter(officialRecord).map(row=>({...row,discoverySource:'snapshot'}));
  const prior=new Map(state.feedItems.map(x=>[x.repo.toLowerCase(),x]));
  state.snapshotMeta={...snapshot,items:undefined};
  state.feedItems=mergeDiscovery(rows.map(x=>mergeCardDetails(prior.get(x.repo.toLowerCase())||{},x)),state.onlineItems);
  publicApi.register(state.feedItems);
- return {changed:true,fresh:rows.filter(x=>!known.has(x.repo.toLowerCase())).map(x=>x.repo.toLowerCase())};
+ return {changed:true,fresh:rows.filter(x=>!known.has(x.repo.toLowerCase())).map(x=>x.repo.toLowerCase()),cached};
 }
 function mergeDiscovery(cloud,online){
  const items=new Map(cloud.map(x=>[x.repo.toLowerCase(),x]));
@@ -146,6 +152,7 @@ function activeDiscoveryView(){
  return [state.category,state.explore,state.scene,state.resource,state.usage,state.dailyDate,state.query].join('|');
 }
 function snapshotMessage(result,error){
+ if(result?.cached&&state.snapshotMeta?.last_success_at)return '联网更新暂时失败，已使用本机保存的上次成功快照，采集于 '+formatTime(state.snapshotMeta.last_success_at)+'。';
  if(error)return '读取最新云端快照失败。';
  if(state.snapshotMeta?.emptied_by_takedowns)return '云端快照已执行项目下架，当前暂无快照候选。';
  if(!state.snapshotMeta?.count)return '云端快照暂未取得可展示的官方项目。';
@@ -520,7 +527,7 @@ async function refreshDiscovery(){
   if(!sameView())return;
   if(state.query)return await liveSearch();
   if(state.category==='saved')return await verifyFavorites();
-  try{snapshot=await readSnapshot()}catch{readError=true}
+  try{snapshot=await readSnapshot();readError=!!snapshot.cached}catch{readError=true}
   if(!sameView())return;
   const summary=snapshotMessage(snapshot,readError)+(moderationOK?'':' 暂未能复核最新下架名单。');
   if(state.dailyDate&&state.dailyDate!==RadarDiscovery.localDay()){

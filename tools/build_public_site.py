@@ -14,7 +14,7 @@ SITE_FILES = (
     "index.html", "styles.css", "app.js", "gemini-taxonomy.js", "search-index.js",
     "discovery.js", "search-coordinator.js", "usage-modes.js", "toolbox-share.js",
     "public-discovery-config.js", "public-api.js", "persistent-translator.js",
-    "dynamic-media-resolver.js", "assets/favicon.svg", "data/live_feed_snapshot.json",
+    "dynamic-media-resolver.js", "snapshot-cache.js", "assets/favicon.svg", "data/live_feed_snapshot.json",
     "data/takedown_blocklist.json",
 )
 
