@@ -280,18 +280,13 @@ function showcaseLinks(x){
  return links.length?`<div class="showcase-links">${links.map(([u,label])=>`<a href="${E(u)}" target="_blank" rel="noopener noreferrer">${E(label)} ↗</a>`).join('')}</div>`:'';
 }
 function accessClues(x){
- const hints=[];
  const mode=String(x.usage_primary||x.usage_mode||'unknown');
  const cap=x.capabilities||{};const release=cap.release_assets||x.release_assets||{};
- if(mode==='web')hints.push('网页可直接体验');
- if(mode==='desktop'||release.status==='verified_desktop_installer'||release.status==='verified_portable_binary'||release.has_desktop_installer)hints.push('有可下载版本');
- if(mode==='self_hosted'||mode==='developer')hints.push('需要自行配置');
- if(Array.isArray(x.usage_labels)){
-  if(x.usage_labels.includes('desktop_app')&&!hints.includes('有可下载版本'))hints.push('有桌面版线索');
-  if(x.usage_labels.includes('self_hosted')&&!hints.includes('需要自行配置'))hints.push('需要自行配置');
- }
- if(!hints.length)return '';
- return `<div class="access-clues"><strong>怎么使用</strong><span>${hints.map(E).join(' · ')}</span></div>`;
+ const hasInstallers=release.status==='verified_desktop_installer'||release.status==='verified_portable_binary'||!!release.has_desktop_installer;
+ const usage=mode==='web'?'网页体验':mode==='desktop'?'桌面应用线索':mode==='self_hosted'||mode==='developer'?'需要配置':'使用方式未核实';
+ const install=hasInstallers?'已核实可下载版本':mode==='web'?'网页入口需核实':mode==='desktop'?'安装包未核实':'安装方式未核实';
+ const programming=typeof cap.requires_programming==='boolean'?(cap.requires_programming?'需要编程':'无需编程'):'编程要求未核实';
+ return `<div class="access-clues"><strong>使用判断</strong><span>${E(usage)} · ${E(install)} · Windows 支持未核实 · ${E(programming)}</span></div>`;
 }
 function cardContent(x,t){
  const c=x.card_content||{},caps=x.capabilities||{};
@@ -409,6 +404,7 @@ function renderRelatedDiscovery(){
  panel.innerHTML=`<div class="related-head"><div><div class="related-kicker">RELATED DISCOVERY</div><strong>${plan.alternativeTo?'寻找 '+E(plan.alternativeTo)+' 的替代方案':'围绕「'+E(plan.subject)+'」继续探索'}</strong><p>已识别主题：${E(plan.subject)} · 任务意图：${E(plan.intent)}${plan.input&&plan.output?' · '+E(plan.input)+' → '+E(plan.output):''}${plan.modality?' · 形式：'+E(plan.modality):''}${plan.constraints?.length?' · 保留条件：'+E(plan.constraints.join('、')):''}</p></div><span class="related-hint">${plan.alternativeTo?'按主要用途比较候选，不默认视为完全平替':plan.input&&plan.output?'先匹配能完成这项输入到输出任务的项目':'先找直接相关项目，再扩展到相邻方向与辅助工具'}</span></div><div class="related-lanes">${plan.lanes.map(lane=>`<section class="related-lane${lane.id===active.id?' active':''}"><div class="related-lane-title"><strong>${E(lane.title)}</strong><small>${E(lane.description)}</small></div><div class="related-chips">${lane.items.map(item=>`<button type="button" class="related-chip${lane.id===active.id&&item.query===state.activeDiscoveryQuery?' active':''}" data-discovery-lane="${E(lane.id)}" data-discovery-query="${E(item.query)}" aria-pressed="${String(lane.id===active.id&&item.query===state.activeDiscoveryQuery)}">${E(item.label)} <span>↗</span></button>`).join('')}</div></section>`).join('')}</div><p class="related-note">${E(active.note)} 点击某个方向后，会保留原始主题，并单独检索该方向。</p>`;
 }
 function render(reset=false){
+ document.body.classList.toggle('search-active',!!state.query);
  if(reset){state.pool=select();state.page=0}
  const rows=state.pool, shown=rows.slice(state.page*8,state.page*8+8);
  const dailyView=state.category==='daily'&&!state.explore&&!state.query,today=RadarDiscovery.localDay(),selectedDay=state.dailyDate||today;
@@ -439,7 +435,8 @@ function render(reset=false){
  });
  $('resourceFilters').hidden=state.category==='saved';
  const usageCounts=RadarUsageModes.counts(state.query?state.live:state.feedItems);
- $('usageFilters').hidden=state.category==='saved'||!usageCounts.all;
+ const hasVerifiedUsage=!!(usageCounts.easy||usageCounts.web||usageCounts.desktop||usageCounts.configured);
+ $('usageFilters').hidden=state.category==='saved'||!usageCounts.all||!hasVerifiedUsage;
  document.querySelectorAll('[data-usage]').forEach(b=>{
   const active=b.dataset.usage===state.usage;
   b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));
