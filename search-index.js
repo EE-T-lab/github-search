@@ -466,17 +466,21 @@ function discoveryPlan(query,translated=''){
  }
  else if(infoIntent)searchQueries.push(subject+' lore',subject+' bibliography');
  else if(topicOnly)searchQueries.push(...adjacent.slice(0,2).map(x=>x.query));
- return {id:entity?.key||task?.id||'custom-topic',subject:entity?.label||subject,subjectTerm:entity?.subject||subject,subjectAliases,intent:intentLabel,intentTerm,intentAliases,modality:modalityLabel,modalityTerms:[...modalitySet].filter(x=>x!==chosen?.group.id),modalityAliases:[...modalityAliases,...(task?.modalityAliases||[])],weights:{subject:3,intent:2,modality:modalityAliases.length||task?.modalityAliases?.length?1.2:0},constraints,primaryQuery,searchQueries:[...new Set(searchQueries)].slice(0,6),lanes};
+ return {id:entity?.key||task?.id||'custom-topic',subject:entity?.label||subject,subjectTerm:entity?.subject||subject,subjectAliases,intent:intentLabel,intentTerm,intentAliases,modality:modalityLabel,modalityTerms:[...modalitySet].filter(x=>x!==chosen?.group.id),modalityAliases:[...modalityAliases,...(task?.modalityAliases||[])],strictDirectEvidence:!!task?.strictDirectEvidence||!!fan,weights:{subject:3,intent:2,modality:modalityAliases.length||task?.modalityAliases?.length?1.2:0},constraints,primaryQuery,searchQueries:[...new Set(searchQueries)].slice(0,6),lanes};
 }
 function compoundPlan(q){q=String(q||'').toLowerCase();if(!/[\u3400-\u9fff]/.test(q))return null;const has=t=>/^[a-z0-9]+$/i.test(t)?new RegExp('(?:^|[^a-z0-9])'+t+'(?:$|[^a-z0-9])','i').test(q):q.includes(t);for(const [groups,queries,boosts] of compoundRules){if(groups.every(g=>g.split('|').some(has)))return {queries,boosts};}return null;}
 function rankLive(items,liveIds,query,mode,terms=[],docFor=()=>null,options={},translated=''){
   let base=bilingualRank(items,query,mode,terms,docFor,options,translated);
+  const discovery=mode==='smart'&&!nameIntent(query,mode)?discoveryPlan(query,translated):null;
+  const strictGroups=discovery?.strictDirectEvidence?queryPlan(query,terms).groups.filter(g=>['subject','intent','modality'].includes(g.slot)):[];
+  const strictMatch=r=>!strictGroups.length||strictGroups.every(g=>r.evidence.some(e=>e===g.key||e.startsWith(g.key+' · ')));
+  if(strictGroups.length)base=base.filter(strictMatch);
   const compound=mode==='smart'&&!nameIntent(query,mode)?compoundPlan(query):null;
   if(compound){
     // A compound expansion is a recall aid, not permission to drop the user's topic anchor.
     // Every expanded candidate must also pass the original structured query (subject + intent).
     const rows=new Map(base.map(r=>[r.item.id,r]));
-    const originalEvidence=new Map(rank(items,query,'smart',terms,docFor,{...options,sort:'relevance'}).map(r=>[r.item.id,r]));
+    const originalEvidence=new Map(rank(items,query,'smart',terms,docFor,{...options,sort:'relevance'}).filter(strictMatch).map(r=>[r.item.id,r]));
     for(const variant of compound.queries){
       for(const r of rank(items,variant,'smart',[],docFor,{...options,sort:'relevance'})){
         if(!(r.tier===0||r.tier===1||(r.tier===2&&r.coverage>=.66)))continue;
@@ -491,9 +495,9 @@ function rankLive(items,liveIds,query,mode,terms=[],docFor=()=>null,options={},t
   if(!liveIds.size&&!compound)return base;
   const sims=sparseSimilarity(items,query,terms,translated),by=new Map(base.map(r=>[r.item.id,r]));
   const named=nameIntent(query,mode);
-  // Metadata-only hits can be returned via README search even if the visible description lacks the keyword.
-  // Keep them explicitly separate, below all evidence-backed matches; do not invent functionality.
-  if(!named)for(let item of items){if(liveIds.has(item.id.toLowerCase())&&!by.has(item.id)){const sim=sims.get(item.id)||0;by.set(item.id,{item,tier:5,score:sim,evidence:['GitHub 原站检索命中，功能相关性待核查']});}}
+  // Metadata-only hits can be returned via GitHub search even if the visible description lacks the keyword.
+  // Strict topic+intent requests require evidence for each requested slot; subject-only hits stay hidden.
+  if(!named&&!discovery?.strictDirectEvidence)for(let item of items){if(liveIds.has(item.id.toLowerCase())&&!by.has(item.id)){const sim=sims.get(item.id)||0;by.set(item.id,{item,tier:5,score:sim,evidence:['GitHub 原站检索命中，功能相关性待核查']});}}
   const rows=[...by.values()].map(r=>({...r,vector:sims.get(r.item.id)||0,combined:r.score+(sims.get(r.item.id)||0)*1.2}));
   rows.sort((a,b)=>a.tier-b.tier||b.combined-a.combined||(a.item.githubRank??Infinity)-(b.item.githubRank??Infinity)||a.item.full_name.localeCompare(b.item.full_name));
   let groups=[];for(let r of rows){let g=groups.at(-1);if(!g||g[0].tier!==r.tier||g[0].combined-r.combined>Math.max(.15,g[0].combined*.10))groups.push([r]);else g.push(r);}
