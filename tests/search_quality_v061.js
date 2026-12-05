@@ -16,9 +16,9 @@ async function main(){
   assert.equal(downloadPlan.id,'download-manager');
   assert.equal(downloadPlan.primaryQuery,'open source download manager');
   assert.equal(S.discoveryPlan('下载管理器支持断点续传')?.id,'download-manager');
-  assert.notEqual(S.discoveryPlan('视频下载管理器')?.id,'download-manager','video downloaders must not be routed to generic download managers');
-  assert.notEqual(S.discoveryPlan('YouTube 视频下载器')?.id,'download-manager','video downloaders must remain a separate intent');
-  assert.notEqual(S.discoveryPlan('BT 下载客户端')?.id,'download-manager','torrent clients must remain a separate intent');
+  assert.equal(S.discoveryPlan('视频下载管理器'),null,'视频下载管理器 should remain a distinct unstructured search intent');
+  assert.equal(S.discoveryPlan('YouTube 视频下载器'),null,'YouTube 视频下载器 should remain a distinct unstructured search intent');
+  assert.equal(S.discoveryPlan('BT 下载客户端'),null,'BT 下载客户端 should remain a distinct unstructured search intent');
   const manager=item('acme/download-manager','download-manager','Open source download manager with a download queue, resume interrupted downloads and multi-connection support.');
   const unrelated=item('acme/weather','weather','Weather forecasts and climate visualization for desktop users.');
   const downloadRank=S.rankLive([manager,unrelated],live([manager,unrelated]),'下载管理','smart',['open source download manager'],doc,{sort:'relevance'});
