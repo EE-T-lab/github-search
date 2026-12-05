@@ -1,0 +1,75 @@
+import json
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import collection_workflow_outputs as workflow
+
+
+class CollectionWorkflowOutputTests(unittest.TestCase):
+    def evaluate(self, report_text, *, event="schedule", collector_exit=0):
+        with TemporaryDirectory() as directory:
+            report_path = Path(directory) / "report.json"
+            output_path = Path(directory) / "github-output.txt"
+            report_path.write_text(report_text, encoding="utf-8")
+            result = workflow.write_outputs(report_path, output_path, event, collector_exit)
+            lines = output_path.read_text(encoding="utf-8").splitlines()
+            return result, dict(line.split("=", 1) for line in lines)
+
+    def test_partial_lane_failure_publishes_valid_update_and_reports_failed_lane(self):
+        report = json.dumps({
+            "status": "updated", "snapshot_ready": True,
+            "failed_lanes": ["B_active", "bad\n::error::injected", "B_active", 7],
+        })
+        result, output = self.evaluate(report)
+        self.assertEqual(result, {
+            "publish": True, "status": "updated", "failed_lanes": "B_active",
+        })
+        self.assertEqual(output, {
+            "publish": "true", "status": "updated", "failed_lanes": "B_active",
+        })
+
+    def test_all_route_failure_never_publishes_stale_snapshot(self):
+        report = json.dumps({
+            "status": "failed", "snapshot_ready": True,
+            "failed_lanes": ["A_new", "B_active", "C_new", "D_active"],
+        })
+        result, output = self.evaluate(report)
+        self.assertFalse(result["publish"])
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(output["failed_lanes"], "A_new,B_active,C_new,D_active")
+
+    def test_unexpected_collector_exit_overrides_success_report(self):
+        report = json.dumps({"status": "updated", "snapshot_ready": True})
+        result, output = self.evaluate(report, collector_exit=2)
+        self.assertFalse(result["publish"])
+        self.assertEqual(result["status"], "collector_error")
+        self.assertEqual(output["status"], "collector_error")
+
+    def test_invalid_or_missing_report_never_publishes(self):
+        result, output = self.evaluate("{not-json")
+        self.assertFalse(result["publish"])
+        self.assertEqual(result["status"], "invalid_or_unwritten")
+        self.assertEqual(output["publish"], "false")
+
+    def test_push_can_publish_an_unchanged_valid_snapshot(self):
+        report = json.dumps({"status": "unchanged", "snapshot_ready": True})
+        result, output = self.evaluate(report, event="push")
+        self.assertTrue(result["publish"])
+        self.assertEqual(output["publish"], "true")
+
+    def test_rate_limit_retains_status_but_does_not_publish(self):
+        report = json.dumps({
+            "status": "limited", "snapshot_ready": True, "failed_lanes": ["C_new"],
+        })
+        result, output = self.evaluate(report)
+        self.assertFalse(result["publish"])
+        self.assertEqual(result["status"], "limited")
+        self.assertEqual(output["failed_lanes"], "C_new")
+
+
+if __name__ == "__main__":
+    unittest.main()
