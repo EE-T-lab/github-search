@@ -57,7 +57,7 @@ jobs:
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Update GitHub discovery snapshot'
           git push origin HEAD
       - name: Commit cursor and cooldown state without snapshot
-        if: steps.collect.outcome == 'success' && steps.collect.outputs.publish != 'true' && (steps.collect.outputs.status == 'unchanged' || steps.collect.outputs.status == 'limited' || steps.collect.outputs.status == 'cooldown')
+        if: steps.collect.outcome == 'success' && steps.collect.outputs.publish != 'true' && (steps.collect.outputs.status == 'unchanged' || steps.collect.outputs.status == 'limited' || steps.collect.outputs.status == 'cooldown' || steps.collect.outputs.status == 'partial')
         run: |
           git add -- data/snapshot_state.json
           if git diff --cached --quiet; then exit 0; fi
@@ -103,7 +103,7 @@ jobs:
               echo "::error::GitHub collection failed or exited unexpectedly. The last valid snapshot was retained and not deployed."
               exit 1
               ;;
-            limited|cooldown)
+            limited|cooldown|partial)
               echo "::warning::GitHub Search is rate-limited or cooling down. The last valid snapshot was retained."
               ;;
             updated|moderated|unchanged)
@@ -114,7 +114,7 @@ jobs:
               ;;
           esac
           if [ -n "$FAILED_LANES" ]; then
-            echo "::error::Some collection routes failed: $FAILED_LANES. Successful routes were retained and deployed; failed routes will retry."
+            echo "::error::Some collection routes failed: $FAILED_LANES. The previous published snapshot was retained; failed routes will retry."
             exit 1
           fi
           if [ "$DEPLOY_RESULT" = "failure" ]; then
