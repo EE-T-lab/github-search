@@ -182,8 +182,6 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
                     collected[repo["github_id"]] = repo
             items.update(collected)
             observed_count += len(collected)
-            if collected:
-                last_success = observed_stamp
             row["returned"] = len(data["items"])
             row["valid"] = len(collected)
             row["incomplete"] = bool(data.get("incomplete_results"))
@@ -200,6 +198,25 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
             state["hold_until"] = wait_until
             report["hold_until"] = wait_until
             break
+
+    # A failed slot must remain the next slot for its lane; the planner advances
+    # lane cursors optimistically when selecting a batch.
+    for lane in failed_lanes:
+        failed_positions = [int(slot["lane_position"]) for slot in slots if slot["lane"] == lane
+                            and any(request_row.get("lane") == lane
+                                    and request_row.get("query_id") == slot["query_id"]
+                                    and request_row.get("page") == slot["page"]
+                                    and request_row.get("http_status") != 200
+                                    for request_row in report["requests"])]
+        if failed_positions:
+            cursors[lane] = min(failed_positions)
+
+    full_round = not failed_lanes and len(successful_lanes) == 4
+    if full_round:
+        last_success = stamp
+        state["last_full_success_at"] = stamp
+    elif successful_lanes:
+        state["last_partial_success_at"] = stamp
 
     if successful_lanes:
         state["round_index"] = int(state.get("round_index", 0)) + len(report["requests"])
@@ -224,9 +241,13 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
         if removed and not retained:
             updated["emptied_by_takedowns"] = True
         write_changed(snapshot_path, updated)
-        report.update(status="updated" if observed_count else "moderated", count=len(retained), revision=revision,
+        report.update(status=("partial" if failed_lanes else
+                               "updated" if observed_count else "moderated"),
+                      count=len(retained), revision=revision,
                       new_count=len(set(items) - old_ids), observed_count=observed_count)
         snapshot = updated
+    elif slots and successful_lanes and failed_lanes:
+        report["status"] = "partial"
     elif slots and not successful_lanes:
         report["status"] = "limited" if "hold_until" in report else "failed"
     if slots and (state or state_path.exists()):
