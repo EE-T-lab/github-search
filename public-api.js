@@ -175,6 +175,10 @@
   async function detail(repo){
    if(!repoRE.test(repo)||!allowed(repo))return {error:true,status:'此 GitHub 仓库暂不可展示。'};
    const item=known.get(repo.toLowerCase());if(!item)return {status:'可打开 GitHub 原文查看项目说明。'};
+   const priorCheck=Date.parse(item.readme_details_checked_at||'');
+   const detailTtl=item.readme_details_status==='no_evidence'?6*3600000:7*86400000;
+   if(Number.isFinite(priorCheck)&&clock()>=priorCheck&&clock()-priorCheck<detailTtl)
+    return {item,status:'已使用缓存的 README 功能证据。'};
    const result=await get('/repos/'+repo+'/readme','detail');if(!result.payload)return result;
    const doc=result.payload;let text='';try{const bytes=Uint8Array.from(atob(String(doc.content||'').replace(/\s/g,'')),c=>c.charCodeAt(0));text=new TextDecoder().decode(bytes).slice(0,200000);}catch{}
    if(!text)return {status:'README 暂无可读取文字，请查看 GitHub 原文。'};
