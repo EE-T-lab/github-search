@@ -57,7 +57,7 @@ jobs:
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Update GitHub discovery snapshot'
           git push origin HEAD
       - name: Commit cursor and cooldown state without snapshot
-        if: steps.collect.outcome == 'success' && steps.collect.outputs.publish != 'true' && (steps.collect.outputs.status == 'unchanged' || steps.collect.outputs.status == 'limited' || steps.collect.outputs.status == 'cooldown')
+        if: steps.collect.outcome == 'success' && steps.collect.outputs.publish != 'true' && (steps.collect.outputs.status == 'unchanged' || steps.collect.outputs.status == 'limited' || steps.collect.outputs.status == 'cooldown' || steps.collect.outputs.status == 'failed' || steps.collect.outputs.status == 'partial')
         run: |
           git add -- data/snapshot_state.json
           if git diff --cached --quiet; then exit 0; fi
@@ -99,22 +99,30 @@ jobs:
             exit 1
           fi
           case "$COLLECT_STATUS" in
-            failed|invalid_or_unwritten|collector_error)
-              echo "::error::GitHub collection failed or exited unexpectedly. The last valid snapshot was retained and not deployed."
+            partial)
+              echo "::error::Collection was partial. Successful route data and explicit lane-health metadata were deployed; failed routes will retry: $FAILED_LANES"
+              exit 1
+              ;;
+            failed)
+              echo "::error::No collection route succeeded. The previous repository records were retained; the failure state was persisted."
+              exit 1
+              ;;
+            invalid_or_unwritten|collector_error)
+              echo "::error::GitHub collection failed unexpectedly; no unvalidated snapshot was deployed."
               exit 1
               ;;
             limited|cooldown)
-              echo "::warning::GitHub Search is rate-limited or cooling down. The last valid snapshot was retained."
+              echo "::warning::GitHub Search is rate-limited or cooling down. The previous repository records were retained and the status was recorded."
               ;;
-            updated|moderated|unchanged)
+            updated|moderated|refreshed|unchanged)
               ;;
             *)
               echo "::error::Missing or unknown collection status: $COLLECT_STATUS"
               exit 1
               ;;
           esac
-          if [ -n "$FAILED_LANES" ]; then
-            echo "::error::Some collection routes failed: $FAILED_LANES. Successful routes were retained and deployed; failed routes will retry."
+          if [ -n "$FAILED_LANES" ] && [ "$COLLECT_STATUS" != "partial" ] && [ "$COLLECT_STATUS" != "failed" ] && [ "$COLLECT_STATUS" != "limited" ]; then
+            echo "::error::Collection report has inconsistent failed-lane metadata: $FAILED_LANES"
             exit 1
           fi
           if [ "$DEPLOY_RESULT" = "failure" ]; then
