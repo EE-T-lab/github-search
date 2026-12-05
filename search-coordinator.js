@@ -167,7 +167,7 @@
         }
       }
       if (!current() || limited || next || variant || named || !successful.length || typeof enrichCandidates !== 'function') return;
-      const targets = (enrichCandidates(getState().live,q)||[]).filter(item=>item?.repo).slice(0,2);
+      const targets = (enrichCandidates(getState().live,q)||[]).filter(item=>item?.repo).slice(0,10);
       for (const candidate of targets) {
         if (!current()) return;
         const item=await loadDetails(candidate.repo,{silent:true,searchOnly:true});
