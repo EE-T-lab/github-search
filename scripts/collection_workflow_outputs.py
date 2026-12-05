@@ -52,7 +52,7 @@ def derive_outputs(report, event_name, collector_exit):
     # must remain partial and must never publish its mixed snapshot.
     terminal = {"failed", "invalid_or_unwritten", "collector_error"}
     incomplete_round = (
-        event_name != "push" and planned_requests is not None and planned_requests > 0
+        planned_requests is not None and planned_requests > 0
         and (completed_requests != planned_requests
              or successful_lanes != {"A_new", "B_active", "C_mature", "D_niche"})
     )
