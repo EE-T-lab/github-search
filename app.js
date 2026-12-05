@@ -520,6 +520,7 @@ function searchKey(){return state.mode+'|'+state.query.trim().toLowerCase()+(sta
 const searchCoordinator=RadarSearchCoordinator.createCoordinator({
  getState:()=>state, canSearch:()=>true, patchState:p=>Object.assign(state,p), searchKey, expand,
  nameIntent:(q,m)=>RadarSearch.nameIntent(q,m),
+ nameQuery:q=>RadarSearch.nameSearchTerm(q),
  fetchJson:async(url,body)=>{const r=await requestApi(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return {r,j:await r.json()};},
  isStrictQuery:query=>!!RadarSearch.discoveryPlan(query,state.queryTranslations[query]||'')?.strictDirectEvidence,
  enrichCandidates:(items,query)=>{
@@ -538,7 +539,7 @@ const searchCoordinator=RadarSearchCoordinator.createCoordinator({
   }).filter(x=>x.subject).sort((a,b)=>b.score-a.score||
    (a.item.githubRank??Infinity)-(b.item.githubRank??Infinity)||
    RadarSearch.metrics(b.item,'stars')-RadarSearch.metrics(a.item,'stars'))
-   .slice(0,2).map(x=>x.item);
+   .slice(0,10).map(x=>x.item);
  },
  mergeDetail:mergeCardDetails,
  onNotice:(msg,kind)=>notice(msg,kind),
