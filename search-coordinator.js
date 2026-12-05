@@ -44,7 +44,7 @@
       if (!term || seen.has(key)) continue;
       seen.add(key);
       terms.push(term);
-      if (terms.length >= 3) break;
+      if (terms.length >= (strict ? 6 : 3)) break;
     }
     return terms.length ? terms : [raw];
   }
@@ -57,6 +57,7 @@
       searchKey,
       expand,
       nameIntent,
+      nameQuery = query => query,
       fetchJson,
       enrichCandidates,
       isStrictQuery,
@@ -78,7 +79,7 @@
 
       const key = searchKey(), seq = st.liveSeq + 1, q = st.query.trim();
       const named = nameIntent(q, st.mode) || st.mode === 'name' || /^https?:\/\/github\.com\//i.test(q);
-      const raw = sanitizeTerm(variant || (named ? q.replace(/^https?:\/\/github\.com\//i, '').replace(/\/$/, '').replace(/\.git$/i, '') : q), q);
+      const raw = sanitizeTerm(variant || (named ? nameQuery(q) : q), q);
       const terms = buildSearchTerms(q, raw, named, variant, expand, sanitizeTerm, isStrictQuery);
       if (next && st.liveKey !== key) return;
       const planKey = next ? st.livePlanKey : JSON.stringify([terms,named && !variant]);
