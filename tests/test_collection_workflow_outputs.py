@@ -63,6 +63,20 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
         self.assertTrue(result["publish"])
         self.assertEqual(output["publish"], "true")
 
+    def test_push_incomplete_batch_never_publishes_even_if_all_lanes_appear_successful(self):
+        report = json.dumps({
+            "status": "updated", "snapshot_ready": True,
+            "successful_lanes": ["A_new", "B_active", "C_mature", "D_niche"],
+            "failed_lanes": [], "planned_requests": 8,
+            "requests": [{"lane": lane, "http_status": 200}
+                         for lane in ["A_new", "B_active", "C_mature"]],
+        })
+        result, output = self.evaluate(report, event="push")
+        self.assertFalse(result["publish"])
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(output["publish"], "false")
+        self.assertEqual(output["status"], "partial")
+
     def test_manual_dispatch_can_redeploy_an_unchanged_valid_snapshot(self):
         report = json.dumps({"status": "unchanged", "snapshot_ready": True})
         result, output = self.evaluate(report, event="workflow_dispatch")
