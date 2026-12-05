@@ -71,5 +71,17 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
         self.assertEqual(output["failed_lanes"], "C_new")
 
 
+    def test_refresh_workflow_passes_exit_code_and_skips_cursor_commit_on_failure(self):
+        workflow_text = (ROOT / ".github" / "workflows" / "refresh.yml").read_text(encoding="utf-8")
+        self.assertIn(
+            'python3 scripts/collection_workflow_outputs.py "$report" "$GITHUB_OUTPUT" "$GITHUB_EVENT_NAME" "$collector_exit"',
+            workflow_text,
+        )
+        self.assertIn(
+            "if: always() && steps.collect.outcome == 'success' && steps.build.outcome != 'failure'",
+            workflow_text,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
