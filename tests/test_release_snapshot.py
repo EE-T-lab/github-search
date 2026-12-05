@@ -91,11 +91,14 @@ class SnapshotTests(unittest.TestCase):
                 return 503, {}, {}
 
             report = collector.run_snapshot_round(snapshot, cursor, now=when, request=mock, budget=2)
-            self.assertEqual(report["status"], "updated")
+            self.assertEqual(report["status"], "partial")
             self.assertEqual(report["successful_lanes"], ["A_new"])
             self.assertEqual(report["failed_lanes"], ["B_active"])
             saved = json.loads(snapshot.read_text(encoding="utf-8"))
-            self.assertEqual(site.validate_snapshot(saved, True), 1)
+            self.assertEqual(saved["last_success_at"], "")
+            self.assertEqual(saved["count"], 1)
+            state = json.loads(cursor.read_text(encoding="utf-8"))
+            self.assertEqual(state["lane_cursors"]["B_active"], 0)
 
     def test_takedown_during_cooldown_can_publish_an_empty_snapshot(self):
         with working_directory() as directory:
