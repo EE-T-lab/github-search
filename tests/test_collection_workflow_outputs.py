@@ -107,6 +107,17 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
         self.assertIn("git add -- data/snapshot_state.json", cursor_step)
         self.assertNotIn("git add -- data/live_feed_snapshot.json", cursor_step)
 
+    def test_partial_lane_failures_fail_health_after_preserving_successful_routes(self):
+        workflow_text = (ROOT / ".github" / "workflows" / "refresh.yml").read_text(encoding="utf-8")
+        self.assertIn(
+            'echo "::error::Some collection routes failed: $FAILED_LANES. Successful routes were retained and deployed; failed routes will retry."',
+            workflow_text,
+        )
+        health_step = workflow_text.split("Surface collection health", 1)[1]
+        self.assertIn('if [ -n "$FAILED_LANES" ]; then', health_step)
+        self.assertIn('echo "::error::Some collection routes failed:', health_step)
+        self.assertRegex(health_step, r'if \\[ -n "\\$FAILED_LANES" \\]; then[\\s\\S]*?exit 1')
+
     def test_failed_or_unvalidated_collection_never_uses_old_broad_commit_condition(self):
         workflow_text = (ROOT / ".github" / "workflows" / "refresh.yml").read_text(encoding="utf-8")
         self.assertNotIn(
