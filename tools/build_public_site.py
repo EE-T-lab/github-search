@@ -20,7 +20,8 @@ SITE_FILES = (
 
 
 def validate_snapshot(snapshot, require_cloud_data):
-    if (snapshot.get("schema_version") != "discovery_radar.live_snapshot.v3"
+    schema = snapshot.get("schema_version")
+    if (schema not in {"discovery_radar.live_snapshot.v3", "discovery_radar.live_snapshot.v4"}
             or snapshot.get("collector") != "github_actions" or snapshot.get("api_source") != API):
         raise ValueError("Unexpected production snapshot provenance")
     items = snapshot.get("items")
@@ -29,15 +30,74 @@ def validate_snapshot(snapshot, require_cloud_data):
     moderated_empty = snapshot.get("emptied_by_takedowns") is True and not items
     if require_cloud_data and not items and not moderated_empty:
         raise ValueError("Pages deployment requires a successful GitHub Actions collection")
-    if items or moderated_empty:
+
+    def parse_timestamp(value, label, required=False):
+        if value in (None, ""):
+            if required:
+                raise ValueError(f"Snapshot {label} is missing")
+            return None
+        try:
+            parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                raise ValueError("missing timezone")
+            return parsed
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise ValueError(f"Snapshot {label} is invalid") from exc
+
+    if schema == "discovery_radar.live_snapshot.v3":
+        if items or moderated_empty:
+            if not re.fullmatch("[0-9a-f]{20}", snapshot.get("revision", "")):
+                raise ValueError("Snapshot revision is missing")
+            parse_timestamp(snapshot.get("last_success_at"), "last-success time", required=True)
+    else:
+        publication = snapshot.get("publication")
+        if not isinstance(publication, dict):
+            raise ValueError("Snapshot v4 publication metadata is missing")
+        allowed_statuses = {"complete", "partial", "failed", "limited", "cooldown", "moderated", "unchanged"}
+        if publication.get("status") not in allowed_statuses:
+            raise ValueError("Snapshot v4 publication status is invalid")
         if not re.fullmatch("[0-9a-f]{20}", snapshot.get("revision", "")):
             raise ValueError("Snapshot revision is missing")
-        try:
-            observed = datetime.fromisoformat(snapshot.get("last_success_at", "").replace("Z", "+00:00"))
-            if observed.tzinfo is None:
-                raise ValueError("missing timezone")
-        except (AttributeError, ValueError) as exc:
-            raise ValueError("Snapshot last-success time is invalid") from exc
+        last_any = publication.get("last_any_success_at") or snapshot.get("last_success_at")
+        any_dt = parse_timestamp(last_any, "last-any-success time", required=bool(items))
+        full_dt = parse_timestamp(publication.get("last_full_success_at"), "last-full-success time")
+        parse_timestamp(publication.get("snapshot_generated_at"), "generation time", required=True)
+        if full_dt and any_dt and full_dt > any_dt:
+            raise ValueError("Snapshot full-success time is later than last-any-success time")
+        if snapshot.get("last_success_at", "") != (last_any or ""):
+            raise ValueError("Snapshot legacy last_success_at alias does not match last_any_success_at")
+
+        lanes = {"A_new", "B_active", "C_mature", "D_niche"}
+        for key in ("successful_lanes", "failed_lanes", "degraded_lanes", "unattempted_lanes"):
+            values = publication.get(key)
+            if not isinstance(values, list) or any(value not in lanes for value in values) or len(values) != len(set(values)):
+                raise ValueError(f"Snapshot v4 {key} is invalid")
+        all_succeeded = publication.get("all_lanes_succeeded") is True
+        if all_succeeded and (
+            set(publication["successful_lanes"]) != lanes
+            or publication["failed_lanes"] or publication["degraded_lanes"]
+            or publication["unattempted_lanes"] or publication.get("status") != "complete"
+        ):
+            raise ValueError("Snapshot v4 complete-round state is inconsistent")
+        if publication.get("status") == "complete" and not all_succeeded:
+            raise ValueError("Snapshot v4 complete status lacks four-lane success")
+        if publication.get("status") == "partial" and not (
+            publication["successful_lanes"] or publication["degraded_lanes"]
+        ):
+            raise ValueError("Snapshot v4 partial status has no successful collection")
+        health = snapshot.get("lane_health")
+        if not isinstance(health, dict) or set(health) != lanes:
+            raise ValueError("Snapshot v4 lane health is incomplete")
+        health_statuses = {"healthy", "degraded", "failed", "unknown", "cooldown"}
+        for lane, record in health.items():
+            if (not isinstance(record, dict) or record.get("status") not in health_statuses
+                    or type(record.get("consecutive_failures")) is not int
+                    or record["consecutive_failures"] < 0):
+                raise ValueError(f"Snapshot v4 lane health is invalid: {lane}")
+            parse_timestamp(record.get("last_success_at"), f"{lane} last-success time")
+            parse_timestamp(record.get("last_attempt_at"), f"{lane} last-attempt time")
+            parse_timestamp(record.get("last_failure_at"), f"{lane} last-failure time")
+
     names = set()
     for row in items:
         name = row.get("repo", "")
