@@ -35,7 +35,7 @@ def derive_outputs(report, event_name, collector_exit):
 
     snapshot_ready = report.get("snapshot_ready") is True
     changed = status in {"updated", "moderated"}
-    publish = collector_exit == 0 and snapshot_ready and (changed or event_name == "push")
+    publish = collector_exit == 0 and snapshot_ready and (changed or event_name in {"push", "workflow_dispatch"})
 
     return {
         "publish": publish,
