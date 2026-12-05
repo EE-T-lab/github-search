@@ -75,3 +75,39 @@ assert.match(nodes.updatedAt.textContent,/GitHub 实时搜索/);
 state.query='';state.category='saved';vm.runInContext('renderDataTimestamp()',context);
 assert.equal(nodes.updatedAt.textContent,'本机收藏');
 console.log('PASS: freshness thresholds, synchronized status, distinct empty states, retry action, same-revision timestamp refresh, and query/saved preservation');
+
+// Refresh outcome must never describe a failed or partial refresh as "no new projects".
+const outcomeStart=source.indexOf('function refreshOutcome(');
+const outcomeEnd=source.indexOf('async function refreshDiscovery(',outcomeStart);
+assert.ok(outcomeStart>=0&&outcomeEnd>outcomeStart,'refresh outcome helper must be present');
+const outcomeContext=vm.createContext({});
+vm.runInContext(source.slice(outcomeStart,outcomeEnd),outcomeContext);
+const makeOutcome=vm.runInContext('refreshOutcome',outcomeContext);
+const oldRows=[{repo:'owner/previous-project'}];
+const failedWithOld=makeOutcome({
+ summary:'项目数据读取失败。',rows:oldRows,fresh:[],failed:'GitHub 查询未完成。',readError:true
+});
+assert.match(failedWithOld.message,/GitHub 查询未完成/);
+assert.match(failedWithOld.message,/此前取得的未浏览项目/);
+assert.doesNotMatch(failedWithOld.message,/本轮没有新项目/);
+const failedEmpty=makeOutcome({
+ summary:'项目数据读取失败。',rows:[],fresh:[],failed:'GitHub 查询未完成。'
+});
+assert.match(failedEmpty.message,/GitHub 查询未完成/);
+assert.doesNotMatch(failedEmpty.message,/本轮没有新项目/);
+const limited=makeOutcome({summary:'数据可能过期。',rows:oldRows,fresh:[],limited:true});
+assert.match(limited.message,/匿名请求限制/);
+assert.doesNotMatch(limited.message,/本轮没有新项目/);
+const recovered=makeOutcome({
+ summary:'项目列表读取失败。',rows:[{repo:'owner/new-project'}],
+ fresh:['owner/new-project'],readError:true
+});
+assert.match(recovered.message,/项目列表读取失败/);
+assert.match(recovered.message,/取得部分新项目/);
+assert.doesNotMatch(recovered.message,/本轮没有新项目/);
+const normalNoNew=makeOutcome({summary:'数据更新正常。',rows:oldRows,fresh:[]});
+assert.match(normalNoNew.message,/本轮没有新项目/);
+assert.equal(normalNoNew.kind,'');
+assert.match(source,/本次没有需要联网核对的收藏；收藏保存在当前浏览器。/);
+assert.match(source,/↻ 检查收藏/);
+assert.match(source,/重新读取项目列表/);
