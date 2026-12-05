@@ -396,10 +396,10 @@ function discoveryPlan(query,translated=''){
  const constraints=extractConstraints(raw);
  const videoDownloaderIntent=/(?:视频下载(?:器|工具|管理器)?|下载视频|(?:youtube|bilibili|b站|哔哩哔哩|抖音).{0,12}下载|下载.{0,12}(?:youtube|bilibili|b站|哔哩哔哩|抖音))/i.test(raw);
  const torrentClientIntent=/(?:bt|bittorrent|torrent).{0,8}(?:客户端|下载器|下载管理器|client|downloader)|(?:种子|磁力链接).{0,8}(?:客户端|下载器|下载管理器)/i.test(raw);
- const task=taskBridges.find(x=>{
-  if(x.id==='download-manager'&&(videoDownloaderIntent||torrentClientIntent))return false;
-  return x.re.test(raw);
- });
+ // Keep these distinct from general download management; otherwise the generic
+ // "视频" creation marker could turn them into an unrelated custom-topic plan.
+ if(videoDownloaderIntent||torrentClientIntent)return null;
+ const task=taskBridges.find(x=>x.re.test(raw));
  const entity=discoveryEntities.find(e=>e.aliases.some(a=>contains(raw,canon(a))||(tr&&contains(tr,canon(a)))));
  if(task&&(!entity||task.prefer)){const laneItems=rows=>(rows||[]).map(([label,query,requiredAny,requiredAll])=>({label,query,requiredAny,requiredAll}));const lanes=[
   {id:'direct',title:'直接解决当前需求',description:'优先寻找能够完成这项任务的项目。',note:'使用形态、系统兼容性和部署要求以项目文档为准。',items:laneItems(task.direct)},
