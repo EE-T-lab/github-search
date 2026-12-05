@@ -116,7 +116,8 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
         health_step = workflow_text.split("Surface collection health", 1)[1]
         self.assertIn('if [ -n "$FAILED_LANES" ]; then', health_step)
         self.assertIn('echo "::error::Some collection routes failed:', health_step)
-        self.assertRegex(health_step, r'if \\[ -n "\\$FAILED_LANES" \\]; then[\\s\\S]*?exit 1')
+        partial_health = health_step.split('if [ -n "$FAILED_LANES" ]; then', 1)[1].split('fi', 1)[0]
+        self.assertIn("exit 1", partial_health)
 
     def test_failed_or_unvalidated_collection_never_uses_old_broad_commit_condition(self):
         workflow_text = (ROOT / ".github" / "workflows" / "refresh.yml").read_text(encoding="utf-8")
