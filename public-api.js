@@ -218,13 +218,51 @@
    if(!repoRE.test(repo)||!allowed(repo))return {error:true,status:'此 GitHub 仓库暂不可展示。'};
    const item=known.get(repo.toLowerCase());if(!item)return {status:'可打开 GitHub 原文查看项目说明。'};
    const priorCheck=Date.parse(item.readme_details_checked_at||'');
-   const detailTtl=item.readme_details_status==='no_evidence'?6*3600000:7*86400000;
+   const detailTtl=item.readme_details_status==='extracted'?7*86400000:6*3600000;
    if(Number.isFinite(priorCheck)&&clock()>=priorCheck&&clock()-priorCheck<detailTtl)
     return {item,status:'已使用缓存的 README 功能证据。'};
-   const result=await get('/repos/'+repo+'/readme','detail');if(!result.payload)return result;
+   const branch=item.default_branch||'HEAD';
+   const rawUrl='https://raw.githubusercontent.com/'+repo+'/'+encodeURIComponent(branch)+'/README.md';
+   let text='',readmePath='README.md',rawStatus=0,rawFallback=false;
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+   try{
+    // Simple anonymous GET only: no custom headers, cookies, token, or preflight-triggering options.
+    const raw=await fetcher(rawUrl,{method:'GET',credentials:'omit',redirect:'error',cache:'no-store',signal:controller.signal});
+    rawStatus=Number(raw.status)||0;
+    if(raw.status===403||raw.status===429||raw.status>=500)
+     return {item,status:'README 原始文件暂时受限，未缓存失败结果。'};
+    if(raw.ok)text=String(await raw.text()||'').slice(0,200000);
+    else rawFallback=true;
+   }catch{rawFallback=true;}finally{clearTimeout(timer);}
+   if(rawFallback){
+    const result=await get('/repos/'+repo+'/readme','detail');
+    if(!result.payload){
+     if(result.http_status===404){
+      const checkedAt=new Date(clock()).toISOString(),existing=Array.isArray(item.features)?item.features:[];
+      const updated={...item,readme_details_checked_at:checkedAt,
+       readme_details_status:existing.length?'extracted':'not_found',
+       readme_details_path:'',features:existing,
+       raw_features:Array.isArray(item.raw_features)?item.raw_features:existing};
+      known.set(repo.toLowerCase(),updated);
+      return {item:updated,status:existing.length?'已保留已有功能证据。':'GitHub 未提供可读取的 README 文件，已短期缓存。'};
+     }
+     return result;
+    }
+    if(!allowed(repo))return {error:true,status:'此 GitHub 仓库暂不可展示。'};
+    const doc=result.payload;readmePath=String(doc.path||'README.md');
+    try{const bytes=Uint8Array.from(atob(String(doc.content||'').replace(/\s/g,'')),c=>c.charCodeAt(0));text=new TextDecoder().decode(bytes).slice(0,200000);}catch{}
+   }
    if(!allowed(repo))return {error:true,status:'此 GitHub 仓库暂不可展示。'};
-   const doc=result.payload;let text='';try{const bytes=Uint8Array.from(atob(String(doc.content||'').replace(/\s/g,'')),c=>c.charCodeAt(0));text=new TextDecoder().decode(bytes).slice(0,200000);}catch{}
-   if(!text)return {status:'README 暂无可读取文字，请查看 GitHub 原文。'};
+   if(!text){
+    const checkedAt=new Date(clock()).toISOString(),existing=Array.isArray(item.features)?item.features:[];
+    const updated={...item,readme_details_checked_at:checkedAt,
+     readme_details_status:existing.length?'extracted':'no_evidence',
+     readme_details_path:readmePath,features:existing,
+     raw_features:Array.isArray(item.raw_features)?item.raw_features:existing};
+    known.set(repo.toLowerCase(),updated);
+    return {item:updated,status:existing.length?'已保留已有功能证据。':'README 暂无可读取文字，已短期缓存。'};
+   }
+   const doc={path:readmePath};
    // Evidence-only README extraction: prefer functional sections and action-oriented bullets.
    // Never invent features; if the README has no usable evidence, return an empty list.
    const featureLines=[];let heading='',seenFeature=new Set(),headingStack=[],fence='';
@@ -255,6 +293,7 @@
     raw_features:Array.isArray(item.raw_features)&&item.raw_features.length?item.raw_features:(features.length?features:existingFeatures),
     readme_details_checked_at:checkedAt,
     readme_details_status:existingFeatures.length||features.length?'extracted':'no_evidence',
+     readme_details_path:readmePath,
     preview_checked_at:checkedAt,
     showcase:media?{...item.showcase,media_url:media,source:item.source}:item.showcase
    };
