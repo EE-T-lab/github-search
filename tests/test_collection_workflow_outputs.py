@@ -22,7 +22,7 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
     def test_partial_lane_failure_publishes_valid_update_and_reports_failed_lane(self):
         report = json.dumps({
             "status": "updated", "snapshot_ready": True,
-            "failed_lanes": ["B_active", "bad\n::error::injected", "B_active", 7],
+            "failed_lanes": ["B_active", "bad\\n::error::injected", "B_active", 7],
         })
         result, output = self.evaluate(report)
         self.assertEqual(result, {
@@ -70,15 +70,35 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
         self.assertEqual(result["status"], "limited")
         self.assertEqual(output["failed_lanes"], "C_new")
 
-
-    def test_refresh_workflow_passes_exit_code_and_skips_cursor_commit_on_failure(self):
+    def test_refresh_workflow_commits_snapshot_only_after_successful_build(self):
         workflow_text = (ROOT / ".github" / "workflows" / "refresh.yml").read_text(encoding="utf-8")
         self.assertIn(
             'python3 scripts/collection_workflow_outputs.py "$report" "$GITHUB_OUTPUT" "$GITHUB_EVENT_NAME" "$collector_exit"',
             workflow_text,
         )
         self.assertIn(
-            "if: always() && steps.collect.outcome == 'success' && steps.build.outcome != 'failure'",
+            "if: steps.collect.outcome == 'success' && steps.collect.outputs.publish == 'true' && steps.build.outcome == 'success'",
+            workflow_text,
+        )
+        self.assertIn("git add -- data/live_feed_snapshot.json data/snapshot_state.json", workflow_text)
+
+    def test_non_publish_runs_can_commit_cursor_without_snapshot(self):
+        workflow_text = (ROOT / ".github" / "workflows" / "refresh.yml").read_text(encoding="utf-8")
+        self.assertIn("Commit cursor and cooldown state without snapshot", workflow_text)
+        self.assertIn(
+            "steps.collect.outputs.status == 'unchanged' || steps.collect.outputs.status == 'limited' || steps.collect.outputs.status == 'cooldown'",
+            workflow_text,
+        )
+        cursor_step = workflow_text.split("Commit cursor and cooldown state without snapshot", 1)[1].split(
+            "- uses: actions/upload-pages-artifact", 1
+        )[0]
+        self.assertIn("git add -- data/snapshot_state.json", cursor_step)
+        self.assertNotIn("git add -- data/live_feed_snapshot.json", cursor_step)
+
+    def test_failed_or_unvalidated_collection_never_uses_old_broad_commit_condition(self):
+        workflow_text = (ROOT / ".github" / "workflows" / "refresh.yml").read_text(encoding="utf-8")
+        self.assertNotIn(
+            "steps.collect.outcome == 'success' && steps.build.outcome != 'failure'",
             workflow_text,
         )
 
