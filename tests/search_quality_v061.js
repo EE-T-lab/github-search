@@ -90,6 +90,7 @@ async function main(){
     'generic podcast editing must not be conflated with podcast-to-shorts');
   assert.notEqual(S.discoveryPlan('长视频剪辑软件')?.id,'long-video-highlights-vertical',
     'generic long-video editing must not be conflated with highlight-to-shorts');
+  assert.equal(S.discoveryPlan('long video to short videos')?.id,'long-video-highlights-vertical');
   const podcast=item('acme/podcast-shorts','podcast-shorts','Podcast to shorts repurposing with automatic clip generation, vertical video reframing and subtitles.');
   const podcastRank=S.rankLive([podcast],live([podcast]),'把播客剪成短视频并加字幕','smart',
     ['long video highlight clips vertical video subtitles'],doc,{sort:'relevance'});
