@@ -190,7 +190,10 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
                 snapshot_planner.advance_page_cursor(state, slot["page_key"], slot["page"],
                                                      len(data["items"]), data.get("total_count") or 0)
                 successful_lanes.add(slot["lane"])
-                cursors[slot["lane"]] = max(0, int(slot["lane_position"]) + 1)
+                # Slots are processed in execution order. Assign rather than
+                # taking max(): lane positions wrap, so max(7, 1) would
+                # incorrectly repeat position 0 after a successful wrap.
+                cursors[slot["lane"]] = int(slot["lane_position"]) + 1
             elif row["incomplete"]:
                 failed_lanes.add(slot["lane"])
         else:
