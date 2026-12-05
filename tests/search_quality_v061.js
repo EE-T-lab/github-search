@@ -16,10 +16,22 @@ async function main(){
   assert.equal(downloadPlan.id,'download-manager');
   assert.equal(downloadPlan.primaryQuery,'open source download manager');
   assert.equal(S.discoveryPlan('下载管理器支持断点续传')?.id,'download-manager');
+  const a02Query='我想在 Windows 桌面上下载很多大文件，希望能排队、断点续传，还能多连接加速，不要视频下载器或 BT 客户端';
+  const a02Plan=S.discoveryPlan(a02Query);
+  assert.equal(a02Plan?.id,'download-manager','negative exclusions must not cancel the positive download-manager intent');
+  assert.deepEqual(a02Plan.exclusions,['video-downloader','torrent-client']);
+  assert.equal(S.discoveryPlan('需要给几十个下载链接排队，失败自动重试并保留断点，最好有桌面界面')?.id,'download-manager',
+    'download links queued with retry/resume should be recognized even without the literal term 下载管理器');
+  assert.equal(S.discoveryPlan('输入一组 HTTP/FTP 链接，输出可暂停继续、并发数可调的下载任务列表，支持桌面和命令行')?.id,'download-manager',
+    'download task-list phrasing should resolve to download management');
   for(const q of ['视频下载管理器','YouTube 视频下载器','video download manager','youtube downloader',
     'BT 下载客户端','BT下载管理器','torrent download manager','种子下载管理','磁力链接下载器']){
     assert.equal(S.discoveryPlan(q),null,q+' must not be routed to generic download management');
   }
+  const subtitleOnly=S.discoveryPlan('只要字幕，不要剪辑');
+  assert.equal(subtitleOnly?.id,'subtitle-only');
+  assert.deepEqual(subtitleOnly.exclusions,['video-editing']);
+  assert.notEqual(S.discoveryPlan('播客剪辑软件')?.id,'long-video-highlights-vertical');
   const manager=item('acme/download-manager','download-manager','Open source download manager with a download queue, resume interrupted downloads and multi-connection support.');
   const unrelated=item('acme/weather','weather','Weather forecasts and climate visualization for desktop users.');
   const downloadRank=S.rankLive([manager,unrelated],live([manager,unrelated]),'下载管理','smart',['open source download manager'],doc,{sort:'relevance'});
@@ -31,6 +43,19 @@ async function main(){
   assert.ok(strictDownload.some(x=>x.item.id===manager.id));
   assert.ok(!strictDownload.some(x=>x.item.id===queueOnly.id),
     'a download queue feature alone must not prove a general download manager');
+  const motrix=item('agalwood/Motrix','Motrix','A full-featured desktop download manager.');
+  const ytDlp=item('yt-dlp/yt-dlp','yt-dlp','A command-line program to download videos from YouTube and other sites.');
+  const torrentClient=item('qbittorrent/qBittorrent','qBittorrent','A free and reliable P2P BitTorrent client.');
+  const a02Rank=S.rankLive([motrix,ytDlp,torrentClient],live([motrix,ytDlp,torrentClient]),
+    a02Query,'smart',[],doc,{sort:'relevance'});
+  assert.ok(a02Rank.some(x=>x.item.id===motrix.id&&x.tier===5),
+    'subject-only download-manager candidates should remain visible as pending README verification');
+  assert.ok(!a02Rank.some(x=>x.item.id===ytDlp.id),'a primary video downloader must respect the negative constraint');
+  assert.ok(!a02Rank.some(x=>x.item.id===torrentClient.id),'a primary torrent client must respect the negative constraint');
+  const a02Lane=S.rankLive([motrix,ytDlp,torrentClient],live([motrix,ytDlp,torrentClient]),
+    'download queue resume interrupted downloads','smart',[],doc,{sort:'relevance',exclusions:a02Plan.exclusions});
+  assert.ok(!a02Lane.some(x=>x.item.id===ytDlp.id||x.item.id===torrentClient.id),
+    'negative constraints must carry into related search lanes');
 
   const hidden=S.rankLive([unrelated],live([unrelated]),'下载管理','smart',[],doc,{sort:'relevance'});
   assert.equal(hidden.length,0,'unverified live API hits must be hidden by default');
@@ -102,6 +127,15 @@ async function main(){
     ['long video highlight clips vertical video subtitles'],doc,{sort:'relevance'});
   assert.ok(podcastRank.some(x=>x.item.id===podcast.id),
     'podcast-to-shorts projects with explicit clip-generation evidence should be discoverable');
+  const whisper=item('openai/whisper','whisper','Multilingual speech recognition model for transcription and translation.');
+  const whisperX=item('m-bain/whisperX','whisperX','Automatic speech recognition with word-level timestamps and speaker diarization.');
+  const videoEditor=item('acme/video-editor','video-editor','Video editing software with timeline, effects and transitions.');
+  const subtitleRank=S.rankLive([whisper,whisperX,videoEditor],live([whisper,whisperX,videoEditor]),
+    '只要字幕，不要剪辑','smart',[],doc,{sort:'relevance'});
+  assert.ok(subtitleRank.some(x=>x.item.id===whisper.id));
+  assert.ok(subtitleRank.some(x=>x.item.id===whisperX.id));
+  assert.ok(!subtitleRank.some(x=>x.item.id===videoEditor.id),
+    'subtitle-only intent must not surface a generic video editor');
 
   const official=item('upstream/rnote','rnote','The official Rnote application.',{fork:false,stargazers_count:80});
   const fork=item('someone/rnote','rnote','A fork of Rnote with extra changes.',{fork:true,stargazers_count:50000});
