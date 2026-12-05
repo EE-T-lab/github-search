@@ -117,19 +117,47 @@ async function readSnapshot(){
  const response=await fetch('data/live_feed_snapshot.json',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
  if(!response.ok)throw Error('快照 HTTP '+response.status);
  const snapshot=await response.json();
+ const schema=snapshot.schema_version;
+ const isV4=schema==='discovery_radar.live_snapshot.v4';
+ const isV3=schema==='discovery_radar.live_snapshot.v3';
  const published=!!snapshot.count||snapshot.emptied_by_takedowns===true;
- if(snapshot.schema_version!=='discovery_radar.live_snapshot.v3'||snapshot.collector!=='github_actions'||snapshot.api_source!==officialApi||
+ const publication=isV4?snapshot.publication:null;
+ const lastAny=publication?.last_any_success_at||snapshot.last_success_at||null;
+ const lanes=['A_new','B_active','C_mature','D_niche'];
+ const validLaneList=value=>Array.isArray(value)&&value.every(x=>lanes.includes(x))&&new Set(value).size===value.length;
+ let validV4=true;
+ if(isV4){
+  validV4=!!publication&&['complete','partial','failed','limited','cooldown','moderated','unchanged'].includes(publication.status)&&
+   Number.isFinite(Date.parse(publication.snapshot_generated_at))&&
+   validLaneList(publication.successful_lanes)&&validLaneList(publication.failed_lanes)&&
+   validLaneList(publication.degraded_lanes)&&validLaneList(publication.unattempted_lanes)&&
+   !!snapshot.lane_health&&typeof snapshot.lane_health==='object'&&
+   lanes.every(lane=>{const h=snapshot.lane_health[lane];return h&&
+    ['healthy','degraded','failed','unknown','cooldown'].includes(h.status)&&
+    Number.isInteger(h.consecutive_failures)&&h.consecutive_failures>=0;});
+  const full=publication?.last_full_success_at;
+  if(full&&lastAny&&Date.parse(full)>Date.parse(lastAny))validV4=false;
+  if(publication?.status==='complete'&&publication.all_lanes_succeeded!==true)validV4=false;
+  if(publication?.status==='partial'&&!publication.successful_lanes?.length&&
+     !publication.degraded_lanes?.length)validV4=false;
+ }
+ if((!isV3&&!isV4)||!validV4||snapshot.collector!=='github_actions'||snapshot.api_source!==officialApi||
   !Array.isArray(snapshot.items)||snapshot.count!==snapshot.items.length||
-  (published&&(!/^[0-9a-f]{20}$/.test(snapshot.revision)||!Number.isFinite(Date.parse(snapshot.last_success_at))||
+  (published&&(!/^[0-9a-f]{20}$/.test(snapshot.revision)||!Number.isFinite(Date.parse(lastAny))||
     snapshot.items.some(x=>!canonicalRepo(x)||x.api_source!==officialApi||x.api_url!==officialApi+'/repos/'+x.repo))))
   throw Error('快照来源或格式无法验证');
  const previous=state.snapshotMeta;
- if(previous?.last_success_at&&(!published||Date.parse(snapshot.last_success_at)<Date.parse(previous.last_success_at)))throw Error('快照版本早于已加载版本');
+ const previousAny=previous?.publication?.last_any_success_at||previous?.last_success_at;
+ if(previousAny&&(!published||Date.parse(lastAny)<Date.parse(previousAny)))throw Error('快照版本早于已加载版本');
  if(previous&&previous.revision===snapshot.revision)return {changed:false,fresh:[]};
  const known=new Set(state.feedItems.map(x=>x.repo.toLowerCase()));
  const rows=snapshot.items.filter(officialRecord).map(row=>({...row,discoverySource:'snapshot'}));
  const prior=new Map(state.feedItems.map(x=>[x.repo.toLowerCase(),x]));
- state.snapshotMeta={...snapshot,items:undefined};
+ const effectivePublication=publication||{
+  status:'legacy',last_any_success_at:lastAny,last_full_success_at:null,
+  successful_lanes:[],failed_lanes:[],degraded_lanes:[],unattempted_lanes:[]
+ };
+ state.snapshotMeta={...snapshot,items:undefined,publication:effectivePublication,last_any_success_at:lastAny};
  state.feedItems=mergeDiscovery(rows.map(x=>mergeCardDetails(prior.get(x.repo.toLowerCase())||{},x)),state.onlineItems);
  publicApi.register(state.feedItems);
  return {changed:true,fresh:rows.filter(x=>!known.has(x.repo.toLowerCase())).map(x=>x.repo.toLowerCase())};
@@ -145,13 +173,52 @@ function mergeDiscovery(cloud,online){
 function activeDiscoveryView(){
  return [state.category,state.explore,state.scene,state.resource,state.usage,state.dailyDate,state.query].join('|');
 }
+const laneLabels={A_new:'新项目',B_active:'活跃项目',C_mature:'成熟项目',D_niche:'小众项目'};
+const laneStatusLabels={healthy:'正常',degraded:'部分成功',failed:'失败',unknown:'尚无记录',cooldown:'冷却中'};
+function laneNames(values){
+ return (Array.isArray(values)?values:[]).map(lane=>laneLabels[lane]||lane).join('、')||'无';
+}
+function laneHealthSummary(){
+ const health=state.snapshotMeta?.lane_health||{};
+ return ['A_new','B_active','C_mature','D_niche'].map(lane=>{
+  const h=health[lane]||{};
+  const status=laneStatusLabels[h.status]||'尚无记录';
+  const stamp=h.last_success_at?'，最近成功 '+formatTime(h.last_success_at):'';
+  return laneLabels[lane]+'：'+status+stamp;
+ }).join('；');
+}
+function snapshotStatusLine(){
+ const meta=state.snapshotMeta,p=meta?.publication||{};
+ if(!meta?.count)return '暂无可展示的云端采集记录';
+ const full=p.last_full_success_at,any=p.last_any_success_at||meta.last_success_at;
+ if(p.status==='partial')return '云端快照部分更新 · 最近完整采集 '+(full?formatTime(full):'尚未建立');
+ if(p.status==='failed')return '本轮采集失败，已保留旧数据 · 最近完整采集 '+(full?formatTime(full):'尚未建立');
+ if(p.status==='limited'||p.status==='cooldown')return '采集受限或等待冷却 · 最近完整采集 '+(full?formatTime(full):'尚未建立');
+ if(full)return '最近完整采集于 '+formatTime(full);
+ if(any)return '最近任一路线成功于 '+formatTime(any)+' · 完整采集时间尚未建立';
+ return '尚无可确认的完整采集记录';
+}
 function snapshotMessage(result,error){
  if(error)return '读取最新云端快照失败。';
  if(state.snapshotMeta?.emptied_by_takedowns)return '云端快照已执行项目下架，当前暂无快照候选。';
  if(!state.snapshotMeta?.count)return '云端快照暂未取得可展示的官方项目。';
- const stamp=formatTime(state.snapshotMeta.last_success_at);
- if(Date.now()-Date.parse(state.snapshotMeta.last_success_at)>2*3600e3)return '云端快照暂未更新，最近成功采集于 '+stamp+'。';
- return (result.changed?'已读取新版云端快照，采集于 ':'云端快照暂未更新，采集于 ')+stamp+'。';
+ const p=state.snapshotMeta.publication||{};
+ const any=p.last_any_success_at||state.snapshotMeta.last_success_at;
+ const full=p.last_full_success_at;
+ const fullText=full?formatTime(full):'尚未建立完整采集记录';
+ const anyText=any?formatTime(any):'尚无成功采集记录';
+ const health=laneHealthSummary();
+ if(p.status==='partial'){
+  return '发现流本轮部分更新。完整成功路线：'+laneNames(p.successful_lanes)+
+   '；部分成功路线：'+laneNames(p.degraded_lanes)+'；失败路线：'+laneNames(p.failed_lanes)+
+   '；本轮未执行：'+laneNames(p.unattempted_lanes)+'。最近完整采集：'+fullText+'。'+health+'。';
+ }
+ if(p.status==='failed')return '本轮采集失败，已保留上一版项目数据。最近任一路线成功：'+anyText+'；最近完整采集：'+fullText+'。'+health+'。';
+ if(p.status==='limited'||p.status==='cooldown')return '本轮采集受到 GitHub 限流或冷却影响，已保留上一版项目数据。最近任一路线成功：'+anyText+'；最近完整采集：'+fullText+'。'+health+'。';
+ if(p.status==='legacy')return '当前仍是旧版快照，只有任一路线最近成功时间：'+anyText+'；完整采集时间尚未建立。';
+ if(full&&Date.now()-Date.parse(full)>2*3600e3)return '最近完整采集已超过 2 小时：'+fullText+'；任一路线最近成功：'+anyText+'。'+health+'。';
+ return (result.changed?'已读取新版云端快照。':'云端快照未发生变化。')+
+  '最近完整采集：'+fullText+'；任一路线最近成功：'+anyText+'。'+health+'。';
 }
 function select({unseen=false,priority=[]}={}){
  const today=RadarDiscovery.localDay();
@@ -452,7 +519,7 @@ function render(reset=false){
  $('resultCount').textContent=`${rows.length} 项 · ${rows.length?state.page+1:0}/${Math.ceil(rows.length/8)} 批`;
  $('updatedAt').textContent=state.query?(state.liveSource?searchSourceLabel()+' · '+formatTime(state.liveCheckedAt):'等待 GitHub 查询'):
   state.category==='saved'?'本机收藏':
-  state.snapshotMeta?.count?'云端快照采集于 '+formatTime(state.snapshotMeta.last_success_at):'暂无云端采集记录';
+  state.snapshotMeta?.count?snapshotStatusLine():'暂无云端采集记录';
  const hasNext=state.page+1<Math.ceil(rows.length/8);
  $('refreshButton').textContent=state.query?'↻ 重新搜索':'↻ 刷新发现';
  $('refreshButton').disabled=state.feedBusy||state.liveBusy;
