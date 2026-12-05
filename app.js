@@ -188,7 +188,7 @@ function renderSnapshotStatePanel(info){
  panel.hidden=false;
  const copy={
   error:{title:'项目数据读取失败',body:state.snapshotMeta?.count?'仍在显示此前已读取的项目；可以重试，或直接搜索 GitHub 实时结果。':'暂时无法读取项目列表；可以重试，或直接搜索 GitHub 实时结果。',actions:'<button type="button" class="secondary-button" data-retry-snapshot>重试</button><button type="button" class="secondary-button" data-focus-search>搜索 GitHub 实时结果</button>'},
-  empty:{title:'暂时还没有可显示的数据',body:'当前还没有已同步的项目列表。可以重新读取数据。',actions:'<button type="button" class="secondary-button" data-retry-snapshot>重新读取数据</button>'},
+  empty:{title:'暂时还没有可显示的数据',body:'当前还没有已同步的项目列表。可以重新读取项目列表。',actions:'<button type="button" class="secondary-button" data-retry-snapshot>重新读取项目列表</button>'},
   moderated:{title:'项目已按规则下架',body:'这一批项目已按规则下架，当前没有可展示的候选。你可以前往 GitHub Trending 浏览其他项目。',actions:'<a class="secondary-button" href="https://github.com/trending" target="_blank" rel="noopener noreferrer">浏览 GitHub Trending ↗</a>'}
  }[info.level];
  panel.className='snapshot-state-panel '+(info.level==='error'?'error':'warning');
@@ -216,7 +216,7 @@ function emptyStateMarkup(){
  if(state.category==='saved')return '<div class="empty-state"><div class="empty-icon">♡</div><h3>还没有收藏项目</h3><p>浏览项目时点击收藏，即可在这里查看。</p></div>';
  if(state.snapshotReadState==='error')return '<div class="empty-state"><div class="empty-icon">!</div><h3>项目数据读取失败</h3><p>可在上方重试，或直接搜索 GitHub 实时结果。</p></div>';
  if(state.snapshotMeta?.emptied_by_takedowns)return '<div class="empty-state"><div class="empty-icon">✓</div><h3>项目已按规则下架</h3><p>这一批项目已下架，当前没有可展示的候选。</p></div>';
- if(!state.snapshotMeta?.count)return '<div class="empty-state"><div class="empty-icon">✳</div><h3>暂时还没有可显示的数据</h3><p>可以在上方重新读取项目列表。</p></div>';
+ if(!state.snapshotMeta?.count)return '<div class="empty-state"><div class="empty-icon">✳</div><h3>暂时还没有可显示的数据</h3><p>可以在上方点击“重新读取项目列表”。</p></div>';
  return '<div class="empty-state"><div class="empty-icon">✳</div><h3>当前没有可展示的候选</h3><p>可以调整筛选或打开 GitHub 原站。</p></div>';
 }
 async function retrySnapshot(){
@@ -528,7 +528,7 @@ function render(reset=false){
  $('resultCount').textContent=`${rows.length} 项 · ${rows.length?state.page+1:0}/${Math.ceil(rows.length/8)} 批`;
  renderDataTimestamp();
  const hasNext=state.page+1<Math.ceil(rows.length/8);
- $('refreshButton').textContent=state.query?'↻ 重新搜索':'↻ 刷新发现';
+ $('refreshButton').textContent=state.query?'↻ 重新搜索':state.category==='saved'?'↻ 检查收藏':'↻ 刷新发现';
  $('refreshButton').disabled=state.feedBusy||state.liveBusy;
  $('shuffleButton').disabled=state.feedBusy||(!hasNext&&!discovering);
  $('shuffleButton').textContent=hasNext||discovering?'⤨ 换一批':'已到最后一批';
@@ -571,6 +571,22 @@ function liveSearch(next=false,variant=null){
  return searchCoordinator.search(next,variant||(!next&&state.activeDiscoveryQuery?state.activeDiscoveryQuery:null),true);
 }
 function liveDetail(repo,options={}){return searchCoordinator.loadDetails(repo,options)}
+function refreshOutcome({summary,rows=[],fresh=[],failed='',limited=false,readError=false}){
+ const freshSet=new Set(fresh.map(repo=>String(repo).toLowerCase()));
+ const added=rows.slice(0,8).filter(item=>freshSet.has(String(item.repo||'').toLowerCase())).length;
+ const incomplete=!!(failed||limited||readError);
+ if(incomplete){
+  const issue=limited?'GitHub 查询受到匿名请求限制，结果可能不完整。':failed||(readError?'项目列表读取失败。':'本轮更新未完整完成。');
+  const visible=rows.length
+   ?added?'已从 GitHub 实时查询取得部分新项目，本批展示 '+added+' 个。':'当前仅展示此前取得的未浏览项目。'
+   :'当前没有可展示的候选。';
+  return {message:[summary,issue,visible].filter(Boolean).join(' '),kind:'warning',added};
+ }
+ const outcome=rows.length
+  ?added?'已取得新的官方项目，本批展示 '+added+' 个。':'本轮没有新项目，已展示此前取得的未浏览项目。'
+  :'本轮没有新项目，当前没有更多可展示的候选。';
+ return {message:[summary,outcome].filter(Boolean).join(' '),kind:'',added};
+}
 async function refreshDiscovery(){
  if(state.feedBusy)return;
  const view=activeDiscoveryView();
@@ -585,7 +601,13 @@ async function refreshDiscovery(){
   render();
   if(!sameView())return;
   if(state.query)return await liveSearch();
-  if(state.category==='saved')return await verifyFavorites();
+  if(state.category==='saved'){
+   try{await verifyFavorites();}
+   catch(error){notice('收藏核对未完成；已保留本机收藏。可稍后重试。','warning');}
+   if(sameView()&&$('noticeBar').textContent==='正在读取最新项目数据…')
+    notice('本次没有需要联网核对的收藏；收藏保存在当前浏览器。');
+   return;
+  }
   try{snapshot=await readSnapshot()}
   catch(error){
    readError=true;
@@ -618,14 +640,9 @@ async function refreshDiscovery(){
    if(!sameView())return;
    rows=select({unseen:true,priority:fresh});
   }
-  if(rows.length){
-   const freshSet=new Set(fresh);
-   const added=rows.slice(0,8).filter(x=>freshSet.has(x.repo.toLowerCase())).length;
-   state.pool=rows;state.page=0;
-   notice([summary,added?'已取得新的官方项目，本批展示 '+added+' 个。':'本轮没有新项目，已展示此前取得的未浏览项目。',failed].filter(Boolean).join(' '),limited||readError?'warning':'');
-  }else{
-   notice([summary,failed,'当前没有更多可展示的候选。'].filter(Boolean).join(' '),failed||readError?'warning':'');
-  }
+  if(rows.length){state.pool=rows;state.page=0;}
+  const outcome=refreshOutcome({summary,rows,fresh,failed,limited,readError});
+  notice(outcome.message,outcome.kind);
  }catch(error){
   state.snapshotReadState='error';
   state.snapshotReadError=error?.message||'刷新未完成';
