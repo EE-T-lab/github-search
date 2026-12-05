@@ -22,7 +22,9 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
     def test_partial_lane_failure_never_publishes_and_reports_failed_lane(self):
         report = json.dumps({
             "status": "updated", "snapshot_ready": True,
+            "successful_lanes": ["A_new", "C_mature", "D_niche"],
             "failed_lanes": ["B_active", "bad\\n::error::injected", "B_active", 7],
+            "planned_requests": 4, "completed_requests": 4,
         })
         result, output = self.evaluate(report)
         self.assertEqual(result, {
@@ -79,9 +81,31 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
         })
         result, output = self.evaluate(report)
         self.assertFalse(result["publish"])
-        self.assertEqual(result["status"], "partial")
-        self.assertEqual(output["status"], "partial")
+        self.assertEqual(result["status"], "limited")
+        self.assertEqual(output["status"], "limited")
         self.assertEqual(output["failed_lanes"], "C_new")
+
+    def test_incomplete_successful_lanes_are_rejected_even_without_failed_lane_report(self):
+        report = json.dumps({
+            "status": "updated", "snapshot_ready": True,
+            "successful_lanes": ["A_new", "B_active"],
+            "failed_lanes": [], "planned_requests": 2, "completed_requests": 2,
+        })
+        result, output = self.evaluate(report)
+        self.assertFalse(result["publish"])
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(result["failed_lanes"], "C_mature,D_niche")
+        self.assertEqual(output["status"], "partial")
+
+    def test_unattempted_slots_block_publication_even_if_all_lanes_have_some_success(self):
+        report = json.dumps({
+            "status": "updated", "snapshot_ready": True,
+            "successful_lanes": ["A_new", "B_active", "C_mature", "D_niche"],
+            "failed_lanes": ["A_new"], "planned_requests": 8, "completed_requests": 4,
+        })
+        result, _ = self.evaluate(report)
+        self.assertFalse(result["publish"])
+        self.assertEqual(result["status"], "partial")
 
     def test_refresh_workflow_commits_snapshot_only_after_successful_build(self):
         workflow_text = (ROOT / ".github" / "workflows" / "refresh.yml").read_text(encoding="utf-8")
@@ -99,7 +123,7 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
         workflow_text = (ROOT / ".github" / "workflows" / "refresh.yml").read_text(encoding="utf-8")
         self.assertIn("Commit cursor and cooldown state without snapshot", workflow_text)
         self.assertIn(
-            "steps.collect.outputs.status == 'unchanged' || steps.collect.outputs.status == 'limited' || steps.collect.outputs.status == 'cooldown' || steps.collect.outputs.status == 'partial'",
+            "steps.collect.outputs.status == 'unchanged' || steps.collect.outputs.status == 'limited' || steps.collect.outputs.status == 'cooldown' || steps.collect.outputs.status == 'partial' || steps.collect.outputs.status == 'refreshed'",
             workflow_text,
         )
         cursor_step = workflow_text.split("Commit cursor and cooldown state without snapshot", 1)[1].split(
@@ -115,9 +139,8 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
             workflow_text,
         )
         health_step = workflow_text.split("Surface collection health", 1)[1]
-        self.assertIn('if [ -n "$FAILED_LANES" ]; then', health_step)
-        self.assertIn('echo "::error::Some collection routes failed:', health_step)
-        partial_health = health_step.split('if [ -n "$FAILED_LANES" ]; then', 1)[1].split('fi', 1)[0]
+        self.assertIn("partial)", health_step)
+        partial_health = health_step.split("partial)", 1)[1].split(";;", 1)[0]
         self.assertIn("exit 1", partial_health)
 
     def test_failed_or_unvalidated_collection_never_uses_old_broad_commit_condition(self):
