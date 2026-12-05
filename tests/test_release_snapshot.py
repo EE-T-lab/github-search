@@ -97,7 +97,9 @@ class SnapshotTests(unittest.TestCase):
             self.assertEqual(len(report["requests"]), 1)
             self.assertEqual(report["status"], "limited")
             self.assertEqual(report["hold_until"], int(limited_at.timestamp()) + 900)
-            self.assertEqual(report["failed_lanes"], ["A_new"])
+            # The planner rotates the first lane on every round: after the
+            # three preceding rounds, this request starts at D_niche.
+            self.assertEqual(report["failed_lanes"], ["D_niche"])
             limited_snapshot = json.loads(snapshot.read_text(encoding="utf-8"))
             self.assertEqual(limited_snapshot["last_success_at"], latest.isoformat())
             self.assertEqual(limited_snapshot["publication"]["last_full_success_at"], latest.isoformat())
@@ -154,13 +156,14 @@ class SnapshotTests(unittest.TestCase):
             self.assertEqual(len(report["requests"]), 1)
             self.assertEqual(report["status"], "partial")
             self.assertEqual(report["successful_lanes"], [])
-            self.assertEqual(report["degraded_lanes"], ["A_new"])
+            # The first lane rotates to B_active after the initial full round.
+            self.assertEqual(report["degraded_lanes"], ["B_active"])
             self.assertEqual(report["failed_lanes"], [])
             self.assertEqual(report["unattempted_lanes"], ["A_new", "B_active", "C_mature", "D_niche"])
             saved = json.loads(snapshot.read_text(encoding="utf-8"))
             self.assertEqual(saved["last_success_at"], later.isoformat())
             self.assertEqual(saved["publication"]["last_full_success_at"], when.isoformat())
-            self.assertEqual(saved["lane_health"]["A_new"]["status"], "degraded")
+            self.assertEqual(saved["lane_health"]["B_active"]["status"], "degraded")
 
     def test_failed_lane_cursor_keeps_first_failed_query_across_wraparound(self):
         with working_directory() as directory:
