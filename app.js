@@ -74,8 +74,8 @@ const publicApi=RadarPublicApi.create({plans:RadarPublicPlans,media:false,allowe
 });
 const requestApi=(url,options)=>publicApi.request(url,options);
 const searchSourceLabel=()=>({cache:'历史 API 查询缓存',live:'GitHub 实时搜索',retained:'此前取得的 GitHub 结果'}[state.liveSource]||'等待 GitHub 查询');
-const formatTime=stamp=>Number.isFinite(Date.parse(stamp))?new Date(stamp).toLocaleString('zh-CN',{hour12:false}):'尚无采集记录';
-const categories={scene:['按场景找工具','FIND BY USE CASE','选择生活、学习或创作场景，查看功能描述与场景相符的项目。'],daily:['今日发现','DAILY DISCOVERY','每天轮换展示不同领域的 GitHub 项目，优先选择功能说明清楚的项目。'],top:['高星精选','TOP STARS','按已核查仓库 Star 排序，网页近似值与 API 精确值均标明来源和日期。'],trending:['近期热门','TRENDING','优先按已记录的 Star 历史排序。数据不足时，改用标明核查日期的 GitHub Trending 网页快照。'],recent:['近期推送','RECENT PUSHES','过去30天有代码推送的项目，按推送时间排序，不代表近期涨星。'],funny:['趣味与互动项目','JUST FOR FUN','浏览创意网页、开源游戏、科学可视化和互动体验。'],saved:['我的收藏','ON THIS DEVICE','收藏存储在当前浏览器，可生成分享网页或跨设备备份。']};const types={skills:'AI 技能 / 工具',software:'软件应用',dev:'开发资源',data:'模型与数据'};
+const formatTime=stamp=>Number.isFinite(Date.parse(stamp))?new Date(stamp).toLocaleString('zh-CN',{hour12:false}):'暂无更新时间';
+const categories={scene:['按场景找工具','FIND BY USE CASE','选择生活、学习或创作场景，查看功能描述与场景相符的项目。'],daily:['今日发现','DAILY DISCOVERY','每天轮换展示不同领域的 GitHub 项目，优先选择功能说明清楚的项目。'],top:['高星精选','TOP STARS','按已核查仓库 Star 排序，网页近似值与 API 精确值均标明来源和日期。'],trending:['近期热门','TRENDING','优先按已记录的 Star 历史排序。数据不足时，改用标明核查日期的 GitHub Trending 页面记录。'],recent:['近期推送','RECENT PUSHES','过去30天有代码推送的项目，按推送时间排序，不代表近期涨星。'],funny:['趣味与互动项目','JUST FOR FUN','浏览创意网页、开源游戏、科学可视化和互动体验。'],saved:['我的收藏','ON THIS DEVICE','收藏存储在当前浏览器，可生成分享网页或跨设备备份。']};const types={skills:'AI 技能 / 工具',software:'软件应用',dev:'开发资源',data:'模型与数据'};
 const extra={'地理':['gis','geospatial','mapping','map','qgis','cesium','remote sensing'],'无人机':['drone','uav','photogrammetry','odm','cad','robotics'],'论文':['paper','pdf','latex','document','citation'],'多ai':['agent','workflow','multi-agent'],'三维':['3d','3d modeling','cesium','point cloud'],'地图':['gis','map','geospatial'],'科研绘图':['plotting','visualization','matplotlib'],'数学建模':['simulation','optimization','scientific computing'],'图像生成':['image generation','comfyui','diffusion'],'视频':['video','recording','streaming'],'游戏':['game','sandbox'],'编程':['programming','development','code'],'技能':['skill','agent-skills']};const synonyms={...(window.GeminiTaxonomy?.zh_en_synonyms||{}),...extra};
 const specificQueries=[
  [/(?:视频|影片).{0,4}生成|生成.{0,4}(?:视频|影片)/i,'video generation'],
@@ -91,8 +91,8 @@ function growth(x){let h=x.history||[];if(h.length<2)return null;let last=h[h.le
 function trendInfo(x){let g=growth(x);if(state.category==='trending'&&state.trendMode==='snapshot'&&x.trending_snapshot)return ' · 网页当日涨星 '+x.trending_snapshot.stars_today.toLocaleString('zh-CN')+'（'+x.trending_snapshot.checked_date+' 核查）';return state.category==='recent'?' · 推送 '+date(x.pushed_at):g!==null?' · 7–8日实测差 '+g:''}
 function metricRecord(x){let parent=x.is_skill?state.feedItems.find(y=>!y.is_skill&&y.repo.toLowerCase()===x.repo.toLowerCase()):null;return parent||x}
 function metricValue(x){x=metricRecord(x);if(Number.isInteger(x.stargazers_count))return x.stargazers_count;let t=x.trending_snapshot;if(t&&Number.isInteger(t.total_stars_displayed))return t.total_stars_displayed;let v=x.metrics_snapshot?.stars_display;if(!v)return -1;let m=String(v).match(/^([0-9.]+)([km]?)$/i);return m?Number(m[1])*(m[2].toLowerCase()==='k'?1000:m[2].toLowerCase()==='m'?1000000:1):-1}
-function displayStars(x){x=metricRecord(x);if(Number.isInteger(x.stargazers_count))return stars(x)+'（'+date(x.metrics_observed_at||x.observed_at)+' API）';let z=x.trending_snapshot;if(z&&Number.isInteger(z.total_stars_displayed))return z.total_stars_displayed.toLocaleString('zh-CN')+'（'+z.checked_date+' Trending 快照）';let m=x.metrics_snapshot;return m?.stars_display?(m.stars_display.match(/[km]/i)?'约 ':'')+m.stars_display+'（'+m.checked_date+' 网页快照）':'暂未取得星数'}
-function displayForks(x){x=metricRecord(x);if(Number.isInteger(x.forks_count))return x.forks_count.toLocaleString('zh-CN')+'（'+date(x.forks_observed_at||x.metrics_observed_at||x.observed_at)+' API）';let m=x.metrics_snapshot;return m?.forks_display?(m.forks_display.match(/[km]/i)?'约 ':'')+m.forks_display+'（'+m.checked_date+' 网页快照）':'未取得'}
+function displayStars(x){x=metricRecord(x);if(Number.isInteger(x.stargazers_count))return stars(x)+'（'+date(x.metrics_observed_at||x.observed_at)+' API）';let z=x.trending_snapshot;if(z&&Number.isInteger(z.total_stars_displayed))return z.total_stars_displayed.toLocaleString('zh-CN')+'（'+z.checked_date+' Trending 页面）';let m=x.metrics_snapshot;return m?.stars_display?(m.stars_display.match(/[km]/i)?'约 ':'')+m.stars_display+'（'+m.checked_date+' 网页记录）':'暂未取得星数'}
+function displayForks(x){x=metricRecord(x);if(Number.isInteger(x.forks_count))return x.forks_count.toLocaleString('zh-CN')+'（'+date(x.forks_observed_at||x.metrics_observed_at||x.observed_at)+' API）';let m=x.metrics_snapshot;return m?.forks_display?(m.forks_display.match(/[km]/i)?'约 ':'')+m.forks_display+'（'+m.checked_date+' 网页记录）':'未取得'}
 function notice(text,kind='',owner='operation'){
  const el=$('noticeBar');el.className='notice-bar '+kind;el.title=text;el.textContent=text;el.dataset.owner=owner;
 }
@@ -119,16 +119,16 @@ async function readTakedowns(){
 }
 async function readSnapshot(){
  const response=await fetch('data/live_feed_snapshot.json',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
- if(!response.ok)throw Error('快照 HTTP '+response.status);
+ if(!response.ok)throw Error('项目数据 HTTP '+response.status);
  const snapshot=await response.json();
  const published=!!snapshot.count||snapshot.emptied_by_takedowns===true;
  if(snapshot.schema_version!=='discovery_radar.live_snapshot.v3'||snapshot.collector!=='github_actions'||snapshot.api_source!==officialApi||
   !Array.isArray(snapshot.items)||snapshot.count!==snapshot.items.length||
   (published&&(!/^[0-9a-f]{20}$/.test(snapshot.revision)||!Number.isFinite(Date.parse(snapshot.last_success_at))||
     snapshot.items.some(x=>!canonicalRepo(x)||x.api_source!==officialApi||x.api_url!==officialApi+'/repos/'+x.repo))))
-  throw Error('快照来源或格式无法验证');
+  throw Error('项目数据来源或格式无法验证');
  const previous=state.snapshotMeta;
- if(previous?.last_success_at&&(!published||Date.parse(snapshot.last_success_at)<Date.parse(previous.last_success_at)))throw Error('快照版本早于已加载版本');
+ if(previous?.last_success_at&&(!published||Date.parse(snapshot.last_success_at)<Date.parse(previous.last_success_at)))throw Error('项目数据早于已加载版本');
  const sameRevision=acceptSnapshotMetadata(snapshot);
  if(sameRevision)return {changed:false,fresh:[]};
  const known=new Set(state.feedItems.map(x=>x.repo.toLowerCase()));
@@ -165,19 +165,19 @@ function relativeAge(age){
  return Math.floor(hours/24)+'天前';
 }
 function snapshotFreshness(now=Date.now()){
- if(state.snapshotReadState==='error')return {level:'error',updated:state.snapshotMeta?.count?'云端数据读取失败 · 当前仍显示此前内容':'云端数据读取失败',api:'云端数据 · 读取失败',notice:'云端数据读取失败 · 可重试，或直接搜索 GitHub 实时结果',kind:'error'};
- if(state.snapshotReadState==='loading'&&!state.snapshotMeta?.count)return {level:'loading',updated:'正在读取数据',api:'正在读取数据',notice:'正在读取云端数据…',kind:'loading'};
- if(state.snapshotMeta?.emptied_by_takedowns)return {level:'moderated',updated:'当前暂无云端候选（项目已按规则下架）',api:'官方数据 · 已按规则下架',notice:'项目已按规则下架 · 当前暂无云端候选',kind:'warning'};
+ if(state.snapshotReadState==='error')return {level:'error',updated:state.snapshotMeta?.count?'项目数据读取失败 · 仍显示此前已读取的内容':'项目数据读取失败',api:'数据 · 读取失败',notice:'项目数据读取失败 · 可重试，或直接搜索 GitHub 实时结果',kind:'error'};
+ if(state.snapshotReadState==='loading'&&!state.snapshotMeta?.count)return {level:'loading',updated:'正在读取项目数据',api:'正在读取项目数据',notice:'正在读取项目数据…',kind:'loading'};
+ if(state.snapshotMeta?.emptied_by_takedowns)return {level:'moderated',updated:'当前没有可展示的项目（已按规则下架）',api:'项目已按规则下架',notice:'项目已按规则下架 · 可以浏览 GitHub Trending，或搜索其他项目',kind:'warning'};
  const stamp=state.snapshotMeta?.last_success_at;
- if(!state.snapshotMeta?.count||!stamp)return {level:'empty',updated:'云端数据还没有准备好',api:'云端数据 · 尚未准备好',notice:'云端数据还没有准备好 · 可先搜索 GitHub 实时结果',kind:'warning'};
+ if(!state.snapshotMeta?.count||!stamp)return {level:'empty',updated:'暂时还没有可显示的数据',api:'数据 · 尚未准备好',notice:'暂时没有可显示的数据 · 可以重新读取项目列表',kind:'warning'};
  const timestamp=Date.parse(stamp);
- if(!Number.isFinite(timestamp))return {level:'error',updated:'云端数据时间无法验证',api:'云端数据 · 时间无法验证',notice:'云端数据时间无法验证 · 可重试，或直接搜索 GitHub 实时结果',kind:'error'};
+ if(!Number.isFinite(timestamp))return {level:'error',updated:'项目数据更新时间无法验证',api:'数据 · 时间无法验证',notice:'项目数据更新时间无法验证 · 可重试，或直接搜索 GitHub 实时结果',kind:'error'};
  const age=Math.max(0,now-timestamp),full=formatTime(stamp);
  const short=new Date(timestamp).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
  const relative=relativeAge(age);
  if(age>2*3600e3)return {level:'expired',updated:'数据可能已过期 · 上次成功更新于 '+full+'；仍可浏览，但可能不是最新',api:'官方数据 · 可能过期',notice:'数据可能已过期 · 上次成功更新于 '+short+'；仍可浏览，但可能不是最新',kind:'error'};
  if(age>45*60e3)return {level:'delayed',updated:'更新延迟 · 上次成功更新于 '+full+'；仍可浏览当前内容',api:'官方数据 · 更新延迟',notice:'更新延迟 · 上次成功更新于 '+short+'；仍可浏览当前内容',kind:'warning'};
- return {level:'fresh',updated:'数据更新于 '+full+'（'+relative+'）',api:'数据更新于 '+short+'（'+relative+'）',notice:'数据更新于 '+short+'（'+relative+'）',kind:''};
+ return {level:'fresh',updated:'数据更新于 '+full+'（'+relative+'）',api:'官方数据 · 更新于 '+short+'（'+relative+'）',notice:'数据更新于 '+short+'（'+relative+'）',kind:''};
 }
 function renderSnapshotStatePanel(info){
  const panel=$('snapshotStatePanel');
@@ -187,13 +187,12 @@ function renderSnapshotStatePanel(info){
  }
  panel.hidden=false;
  const copy={
-  error:['云端数据读取失败',state.snapshotMeta?.count?'仍在显示此前加载的内容；可以重试，或直接搜索 GitHub 实时结果。':'暂时无法读取项目列表；可以重试，或直接搜索 GitHub 实时结果。',true],
-  empty:['云端数据还没有准备好','当前还没有可展示的项目；可以先搜索 GitHub 实时结果。',false],
-  moderated:['项目已按规则下架','当前暂无云端候选；仍可搜索 GitHub 实时结果。',false]
+  error:{title:'项目数据读取失败',body:state.snapshotMeta?.count?'仍在显示此前已读取的项目；可以重试，或直接搜索 GitHub 实时结果。':'暂时无法读取项目列表；可以重试，或直接搜索 GitHub 实时结果。',actions:'<button type="button" class="secondary-button" data-retry-snapshot>重试</button><button type="button" class="secondary-button" data-focus-search>搜索 GitHub 实时结果</button>'},
+  empty:{title:'暂时还没有可显示的数据',body:'当前还没有已同步的项目列表。可以重新读取数据。',actions:'<button type="button" class="secondary-button" data-retry-snapshot>重新读取数据</button>'},
+  moderated:{title:'项目已按规则下架',body:'这一批项目已按规则下架，当前没有可展示的候选。你可以前往 GitHub Trending 浏览其他项目。',actions:'<a class="secondary-button" href="https://github.com/trending" target="_blank" rel="noopener noreferrer">浏览 GitHub Trending ↗</a>'}
  }[info.level];
- const retry=copy[2]?'<button type="button" class="secondary-button" data-retry-snapshot>重试</button>':'';
  panel.className='snapshot-state-panel '+(info.level==='error'?'error':'warning');
- panel.innerHTML='<div class="snapshot-state-copy"><strong>'+copy[0]+'</strong><p>'+copy[1]+'</p></div><div class="snapshot-state-actions">'+retry+'<button type="button" class="secondary-button" data-focus-search>搜索 GitHub 实时结果</button></div>';
+ panel.innerHTML='<div class="snapshot-state-copy"><strong>'+copy.title+'</strong><p>'+copy.body+'</p></div><div class="snapshot-state-actions">'+copy.actions+'</div>';
 }
 function renderFreshness(forceNotice=false){
  if(state.query){
@@ -212,12 +211,12 @@ function renderFreshness(forceNotice=false){
 function renderDataTimestamp(){renderFreshness(false)}
 function emptyStateMarkup(){
  if(state.liveBusy)return '<div class="empty-state"><div class="empty-icon">⌕</div><h3>正在搜索 GitHub</h3><p>正在查询公开仓库，请稍候。</p></div>';
- if(state.feedBusy||state.snapshotRetryBusy)return '<div class="empty-state"><div class="empty-icon">✳</div><h3>正在读取数据</h3><p>请稍候，仍可使用上方搜索。</p></div>';
+ if(state.feedBusy||state.snapshotRetryBusy)return '<div class="empty-state"><div class="empty-icon">✳</div><h3>正在读取项目数据</h3><p>请稍候，也可以使用上方搜索。</p></div>';
  if(state.query)return '<div class="empty-state"><div class="empty-icon">⌕</div><h3>暂未找到匹配项目</h3><p>可以调整关键词，或打开 GitHub 原站继续搜索。</p></div>';
  if(state.category==='saved')return '<div class="empty-state"><div class="empty-icon">♡</div><h3>还没有收藏项目</h3><p>浏览项目时点击收藏，即可在这里查看。</p></div>';
- if(state.snapshotReadState==='error')return '<div class="empty-state"><div class="empty-icon">!</div><h3>云端数据读取失败</h3><p>可以重试，或直接搜索 GitHub 实时结果。</p><div class="empty-state-actions"><button type="button" class="secondary-button" data-retry-snapshot>重试</button><button type="button" class="secondary-button" data-focus-search>搜索 GitHub 实时结果</button></div></div>';
- if(state.snapshotMeta?.emptied_by_takedowns)return '<div class="empty-state"><div class="empty-icon">✓</div><h3>项目已按规则下架</h3><p>当前暂无云端候选；仍可搜索 GitHub 实时结果。</p><div class="empty-state-actions"><button type="button" class="secondary-button" data-focus-search>搜索 GitHub 实时结果</button></div></div>';
- if(!state.snapshotMeta?.count)return '<div class="empty-state"><div class="empty-icon">✳</div><h3>云端数据还没有准备好</h3><p>可以先搜索 GitHub 实时结果。</p><div class="empty-state-actions"><button type="button" class="secondary-button" data-focus-search>搜索 GitHub 实时结果</button></div></div>';
+ if(state.snapshotReadState==='error')return '<div class="empty-state"><div class="empty-icon">!</div><h3>项目数据读取失败</h3><p>可在上方重试，或直接搜索 GitHub 实时结果。</p></div>';
+ if(state.snapshotMeta?.emptied_by_takedowns)return '<div class="empty-state"><div class="empty-icon">✓</div><h3>项目已按规则下架</h3><p>这一批项目已下架，当前没有可展示的候选。</p></div>';
+ if(!state.snapshotMeta?.count)return '<div class="empty-state"><div class="empty-icon">✳</div><h3>暂时还没有可显示的数据</h3><p>可以在上方重新读取项目列表。</p></div>';
  return '<div class="empty-state"><div class="empty-icon">✳</div><h3>当前没有可展示的候选</h3><p>可以调整筛选或打开 GitHub 原站。</p></div>';
 }
 async function retrySnapshot(){
@@ -282,7 +281,7 @@ function select({unseen=false,priority=[]}={}){
  }else if(daily||state.explore){
   rows.sort((a,b)=>String(b.first_seen_at||b.observed_at||'').localeCompare(String(a.first_seen_at||a.observed_at||''))||a.repo.localeCompare(b.repo));
   rows=RadarDiscovery.balanceBatches(rows,{priority});
-  if(daily)state.dailyWhy=Object.fromEntries(rows.map(x=>[x.id,x.discoverySource==='live'?'GitHub 实时发现':'GitHub Actions 云端快照']));
+  if(daily)state.dailyWhy=Object.fromEntries(rows.map(x=>[x.id,x.discoverySource==='live'?'GitHub 实时发现':'GitHub 官方数据']));
  }
  const fresh=new Set(priority);
  return [...rows.filter(x=>fresh.has(x.repo.toLowerCase())),...rows.filter(x=>!fresh.has(x.repo.toLowerCase()))];
@@ -450,7 +449,7 @@ function card(x){
  const altBlock=content.altNote?`<div class="card-alternative">${E(content.altNote)}</div>`:'';
  const audience=content.audience?`<div class="card-audience">适合：${E(content.audience)}</div>`:'';
  const summary=content.summary?`<p class="repo-description">${E(content.summary)}</p>`:'';
- const sourceLabel=state.category==='saved'?'本机收藏':state.query?searchSourceLabel():x.discoverySource==='live'?'GitHub 实时发现':'GitHub Actions 云端快照';
+ const sourceLabel=state.category==='saved'?'本机收藏':state.query?searchSourceLabel():x.discoverySource==='live'?'GitHub 实时发现':'GitHub 官方数据';
  const access=accessClues(x),media=previewBlock(x),links=showcaseLinks(x);
  return `<article data-repository="${E(x.repo)}" class="repo-card${lead?' daily-lead':''}">
   ${daily?`<div class="daily-hook"><span>${lead?'今日主推 · ':''}${E(state.dailyWhy?.[x.id]||'技术发现')}</span></div>`:''}
@@ -579,7 +578,7 @@ async function refreshDiscovery(){
  state.feedBusy=true;
  $('resultsGrid').setAttribute('aria-busy','true');
  $('refreshButton').disabled=true;$('shuffleButton').disabled=true;
- notice('正在读取最新云端数据…');
+ notice('正在读取最新项目数据…');
  let snapshot={changed:false,fresh:[]},readError=false,failed='',limited=false;
  try{
   const moderationOK=await readTakedowns();
@@ -587,16 +586,21 @@ async function refreshDiscovery(){
   if(!sameView())return;
   if(state.query)return await liveSearch();
   if(state.category==='saved')return await verifyFavorites();
-  try{snapshot=await readSnapshot()}catch{readError=true}
+  try{snapshot=await readSnapshot()}
+  catch(error){
+   readError=true;
+   state.snapshotReadState='error';
+   state.snapshotReadError=error?.message||'项目数据读取失败';
+  }
   if(!sameView())return;
-  const summary=snapshotMessage(snapshot,readError)+(moderationOK?'':' 暂未能复核最新下架名单。');
+  const summary=snapshotFreshness().notice+(moderationOK?'':' 暂未能复核最新下架名单。');
   if(state.dailyDate&&state.dailyDate!==RadarDiscovery.localDay()){
-   notice(summary);return;
+   notice(summary,readError?'error':'');return;
   }
   let rows=select({unseen:true,priority:snapshot.fresh});
   let fresh=snapshot.fresh;
   if(!rows.length){
-   notice(summary+' 正在查询 GitHub，补充下一批候选…');
+   notice(summary+' 正在查询 GitHub，补充下一批候选…',readError?'error':'');
    const scope=state.explore?{}:state.category==='scene'?{scene:state.scene}:state.category==='funny'?{scene:'fun'}:
     ['top','recent'].includes(state.category)?{lane:state.category}:{};
    const known=new Set(state.feedItems.map(x=>x.repo.toLowerCase()));
@@ -622,11 +626,17 @@ async function refreshDiscovery(){
   }else{
    notice([summary,failed,'当前没有更多可展示的候选。'].filter(Boolean).join(' '),failed||readError?'warning':'');
   }
+ }catch(error){
+  state.snapshotReadState='error';
+  state.snapshotReadError=error?.message||'刷新未完成';
+  notice('项目数据刷新未完成 · 可重试，或直接搜索 GitHub 实时结果','error');
  }finally{
   state.feedBusy=false;
   if(!state.liveBusy)$('resultsGrid').removeAttribute('aria-busy');
-  status(state.snapshotMeta?.count?'GitHub 官方数据':'等待 GitHub 云端快照');
+  const bar=$('noticeBar');
+  if(bar.dataset.owner==='operation'&&(bar.textContent==='正在读取最新项目数据…'||bar.textContent.includes('正在查询 GitHub，补充下一批候选…')))notice('','','freshness');
   render();
+  renderFreshness(false);
  }
 }
 $('feedMore').onclick=refreshDiscovery;
@@ -693,7 +703,7 @@ if(pimg&&$('mediaLightbox')){
  document.title='Discovery Radar V'+version;
  state.feedBusy=true;
  $('refreshButton').disabled=true;
- notice('正在读取最新云端数据…');
+ notice('正在读取最新项目数据…');
  await readTakedowns();
  try{await readSnapshot();}
  catch(error){state.snapshotReadState='error';state.snapshotReadError=error?.message||'读取失败';}
