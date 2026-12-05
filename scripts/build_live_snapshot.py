@@ -313,6 +313,8 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
         if attempted_by_lane[lane] == 0:
             continue
         health["last_attempt_at"] = last_attempt_by_lane[lane]
+        if success_by_lane[lane] > 0:
+            health["last_success_at"] = last_success_by_lane[lane]
         if failure_by_lane[lane] > 0:
             health["last_failure_at"] = last_failure_by_lane[lane]
             health["consecutive_failures"] += 1
@@ -322,13 +324,11 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
             else:
                 health["status"] = "degraded" if success_by_lane[lane] else "failed"
         elif success_by_lane[lane] == planned_by_lane[lane] and planned_by_lane[lane] > 0:
-            health["last_success_at"] = last_success_by_lane[lane]
             health["consecutive_failures"] = 0
             health["last_error_code"] = None
             health["status"] = "healthy"
         elif success_by_lane[lane] > 0:
-            health["last_success_at"] = last_success_by_lane[lane]
-            health["status"] = "degraded"
+            health["status"] = "cooldown" if "hold_until" in report else "degraded"
 
     round_finished_at = (dt.datetime.now(dt.timezone.utc) if real_clock else now).isoformat(timespec="seconds")
     if all_lanes_succeeded:
