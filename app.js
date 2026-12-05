@@ -512,8 +512,8 @@ const searchCoordinator=RadarSearchCoordinator.createCoordinator({
  onAfterDetail:item=>publicApi.register([item])
 
 });
-function liveSearch(next=false,variant=null){
- return searchCoordinator.search(next,variant||(!next&&state.activeDiscoveryQuery?state.activeDiscoveryQuery:null),true);
+function liveSearch(next=false,variant=null,force=false){
+ return searchCoordinator.search(next,variant||(!next&&state.activeDiscoveryQuery?state.activeDiscoveryQuery:null),force);
 }
 function liveDetail(repo,options={}){return searchCoordinator.loadDetails(repo,options)}
 async function refreshDiscovery(){
@@ -529,7 +529,7 @@ async function refreshDiscovery(){
   const moderationOK=await readTakedowns();
   render();
   if(!sameView())return;
-  if(state.query)return await liveSearch();
+  if(state.query)return await liveSearch(false,null,true);
   if(state.category==='saved')return await verifyFavorites();
   try{snapshot=await readSnapshot()}catch{readError=true}
   if(!sameView())return;
