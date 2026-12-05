@@ -41,7 +41,7 @@ jobs:
           if [ -s "$report" ]; then
             cat "$report"
           else
-            printf '{"status":"invalid_or_unwritten","snapshot_ready":false,"failed_lanes":[]}\\n' > "$report"
+            printf '{"status":"invalid_or_unwritten","snapshot_ready":false,"failed_lanes":[]}\n' > "$report"
           fi
           python3 - "$report" "$GITHUB_OUTPUT" "$GITHUB_EVENT_NAME" <<'PY'
           import json
@@ -62,9 +62,9 @@ jobs:
           changed = status in {"updated", "moderated"}
           publish = ready and (changed or sys.argv[3] == "push")
           with open(sys.argv[2], "a", encoding="utf-8") as output:
-              output.write(f"publish={str(publish).lower()}\\n")
-              output.write(f"status={status}\\n")
-              output.write("failed_lanes=" + ",".join(str(x) for x in failed) + "\\n")
+              output.write(f"publish={str(publish).lower()}\n")
+              output.write(f"status={status}\n")
+              output.write("failed_lanes=" + ",".join(str(x) for x in failed) + "\n")
           PY
           exit "$collector_exit"
       - name: Validate and build Pages artifact
