@@ -223,8 +223,8 @@ const constraintRules=[
  {key:'跨平台',re:/(?:跨平台|多平台|cross[- ]platform)/i,aliases:['cross platform','cross-platform']}
 ];
 const exclusionRules=[
- {key:'video-downloader',re:/(?:不要|不需要|不想要|不想用|排除|避免|不含|不包括|别要|without|exclude|excluding|not|no).{0,12}(?:视频下载器|视频下载工具|youtube downloader|video downloader)(?:.{0,8}(?:或|和|以及|、|or|and).{0,6}(?:BT客户端|BT下载客户端|torrent client|bittorrent client))?/i},
- {key:'torrent-client',re:/(?:不要|不需要|不想要|不想用|排除|避免|不含|不包括|别要|without|exclude|excluding|not|no).{0,12}(?:BT客户端|BT下载客户端|种子客户端|磁力链接客户端|torrent client|bittorrent client)/i},
+ {key:'video-downloader',re:/(?:不要|不需要|不想要|不想用|排除|避免|不含|不包括|别要|without|exclude|excluding|not|no).{0,12}(?:视频下载器|视频下载工具|youtube downloader|video downloader)(?:.{0,8}(?:或|和|以及|、|or|and).{0,6}(?:BT\s*客户端|BT\s*下载客户端|torrent client|bittorrent client))?/i},
+ {key:'torrent-client',re:/(?:不要|不需要|不想要|不想用|排除|避免|不含|不包括|别要|without|exclude|excluding|not|no).{0,12}(?:BT\s*客户端|BT\s*下载客户端|种子客户端|磁力链接客户端|torrent client|bittorrent client)/i},
  {key:'video-editing',re:/(?:不要|不需要|不想要|不想用|排除|避免|不含|不包括|别要|without|exclude|excluding|not|no).{0,10}(?:视频剪辑|剪辑|video editing|video editor)/i}
 ];
 function extractConstraints(raw){const text=String(raw||'');return constraintRules.filter(x=>x.re.test(text)).map(x=>x.key);}
