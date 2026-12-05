@@ -19,17 +19,17 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
             lines = output_path.read_text(encoding="utf-8").splitlines()
             return result, dict(line.split("=", 1) for line in lines)
 
-    def test_partial_lane_failure_publishes_valid_update_and_reports_failed_lane(self):
+    def test_partial_lane_failure_never_publishes_and_reports_failed_lane(self):
         report = json.dumps({
             "status": "updated", "snapshot_ready": True,
             "failed_lanes": ["B_active", "bad\\n::error::injected", "B_active", 7],
         })
         result, output = self.evaluate(report)
         self.assertEqual(result, {
-            "publish": True, "status": "updated", "failed_lanes": "B_active",
+            "publish": False, "status": "partial", "failed_lanes": "B_active",
         })
         self.assertEqual(output, {
-            "publish": "true", "status": "updated", "failed_lanes": "B_active",
+            "publish": "false", "status": "partial", "failed_lanes": "B_active",
         })
 
     def test_all_route_failure_never_publishes_stale_snapshot(self):
@@ -98,7 +98,7 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
         workflow_text = (ROOT / ".github" / "workflows" / "refresh.yml").read_text(encoding="utf-8")
         self.assertIn("Commit cursor and cooldown state without snapshot", workflow_text)
         self.assertIn(
-            "steps.collect.outputs.status == 'unchanged' || steps.collect.outputs.status == 'limited' || steps.collect.outputs.status == 'cooldown'",
+            "steps.collect.outputs.status == 'unchanged' || steps.collect.outputs.status == 'limited' || steps.collect.outputs.status == 'cooldown' || steps.collect.outputs.status == 'partial'",
             workflow_text,
         )
         cursor_step = workflow_text.split("Commit cursor and cooldown state without snapshot", 1)[1].split(
@@ -110,7 +110,7 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
     def test_partial_lane_failures_fail_health_after_preserving_successful_routes(self):
         workflow_text = (ROOT / ".github" / "workflows" / "refresh.yml").read_text(encoding="utf-8")
         self.assertIn(
-            'echo "::error::Some collection routes failed: $FAILED_LANES. Successful routes were retained and deployed; failed routes will retry."',
+            'echo "::error::Some collection routes failed: $FAILED_LANES. The previous published snapshot was retained; failed routes will retry."',
             workflow_text,
         )
         health_step = workflow_text.split("Surface collection health", 1)[1]
