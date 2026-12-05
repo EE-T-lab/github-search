@@ -180,7 +180,7 @@ function select({unseen=false,priority=[]}={}){
   const originalPlan=state.mode==='smart'?RadarSearch.discoveryPlan(state.query,state.queryTranslations[state.query]||''):null;
   const ranked=RadarSearch.rankLive(rows,new Set(rows.map(x=>x.id.toLowerCase())),direction||state.query,state.mode,terms,
    x=>({intro:state.translations[x.id]?.description||x.description,lines:x.features,zh:state.translations[x.id]?.features||[]}),
-   {sort:state.sort,metric:(x,f)=>RadarSearch.metrics(metricRecord(x),f),excludeAlternativeTo:originalPlan?.alternativeTo||''},direction?'':state.queryTranslations[state.query]||'');
+   {sort:state.sort,metric:(x,f)=>RadarSearch.metrics(metricRecord(x),f),excludeAlternativeTo:originalPlan?.alternativeTo||'',exclusions:originalPlan?.exclusions||[]},direction?'':state.queryTranslations[state.query]||'');
   state.matches=new Map(ranked.map(r=>[r.item.id,r]));
   return ranked.map(r=>r.item);
  }
@@ -360,7 +360,28 @@ const TERM_GLOSSARY=[
  [/向量数据库/,'向量数据库','按内容相似程度查找资料的数据库']
 ];
 function glossaryBlock(x,t){const text=[t.desc,...(t.features||[])].join(' ');const rows=TERM_GLOSSARY.filter(([re])=>re.test(text)).slice(0,5);if(!rows.length)return '';return `<details class="term-glossary"><summary>这些技术词是什么意思？</summary><ul>${rows.map(([,name,desc])=>`<li><strong>${E(name)}</strong>：${E(desc)}</li>`).join('')}</ul></details>`;}
-function renderSearchIntentSummary(){const panel=$('searchIntentSummary');if(!panel)return;const visible=!!state.query&&state.mode==='smart';const plan=visible?RadarSearch.discoveryPlan(state.query,state.queryTranslations[state.query]||''):null;if(!plan||(!plan.input&&!plan.output&&!plan.alternativeTo&&!plan.summary)){panel.hidden=true;panel.textContent='';return;}const constraints=plan.constraints?.length?`<span class="intent-conditions">筛选条件：${E(plan.constraints.join(' · '))}</span>`:'';const flow=plan.input&&plan.output?`<div class="intent-flow"><span><small>你提供</small><strong>${E(plan.input)}</strong></span><b aria-hidden="true">→</b><span><small>想得到</small><strong>${E(plan.output)}</strong></span></div>`:'';const alternative=plan.alternativeTo?`<strong class="intent-alternative">正在寻找 ${E(plan.alternativeTo)} 的替代工具</strong><small>会优先找用途相近的项目，但不代表功能完全相同。请按具体功能和许可证逐项比较。</small>`:'';panel.innerHTML=`<div class="intent-summary-head"><span>需求理解</span><strong>${E(plan.intent||'按任务查找')}</strong></div>${flow}${alternative}${plan.summary?`<p>${E(plan.summary)}</p>`:''}${constraints}`;panel.hidden=false;}
+function renderSearchIntentSummary(){
+ const panel=$('searchIntentSummary');
+ if(!panel)return;
+ const visible=!!state.query&&state.mode==='smart';
+ const plan=visible?RadarSearch.discoveryPlan(state.query,state.queryTranslations[state.query]||''):null;
+ if(!plan||(!plan.input&&!plan.output&&!plan.alternativeTo&&!plan.summary)){
+  panel.hidden=true;panel.textContent='';return;
+ }
+ const constraints=plan.constraints?.length
+  ?`<span class="intent-conditions">筛选条件：${E(plan.constraints.join(' · '))}</span>`:'';
+ const exclusionLabels=(plan.exclusions||[]).map(x=>({
+  'video-downloader':'视频下载器','torrent-client':'BT 客户端','video-editing':'视频剪辑'
+ }[x]||x));
+ const exclusions=exclusionLabels.length
+  ?`<span class="intent-conditions">排除条件：${E(exclusionLabels.join(' · '))}</span>`:'';
+ const flow=plan.input&&plan.output
+  ?`<div class="intent-flow"><span><small>你提供</small><strong>${E(plan.input)}</strong></span><b aria-hidden="true">→</b><span><small>想得到</small><strong>${E(plan.output)}</strong></span></div>`:'';
+ const alternative=plan.alternativeTo
+  ?`<strong class="intent-alternative">正在寻找 ${E(plan.alternativeTo)} 的替代工具</strong><small>会优先找用途相近的项目，但不代表功能完全相同。请按具体功能和许可证逐项比较。</small>`:'';
+ panel.innerHTML=`<div class="intent-summary-head"><span>需求理解</span><strong>${E(plan.intent||'按任务查找')}</strong></div>${flow}${alternative}${plan.summary?`<p>${E(plan.summary)}</p>`:''}${constraints}${exclusions}`;
+ panel.hidden=false;
+}
 function card(x){
  const t=textBlock(x),content=cardContent(x,t),url=safe(x.html_url),source=safe(x.source),home=safe(x.homepage);
  const saved=state.saved.some(y=>y.id===x.id),match=state.query?state.matches.get(x.id):null;
@@ -397,7 +418,13 @@ function renderRelatedDiscovery(){
  panel.hidden=!plan;
  if(!plan){panel.textContent='';return;}
  const active=plan.lanes.find(x=>x.id===state.activeDiscoveryLane)||plan.lanes[0];
- panel.innerHTML=`<div class="related-head"><div><div class="related-kicker">RELATED DISCOVERY</div><strong>${plan.alternativeTo?'寻找 '+E(plan.alternativeTo)+' 的替代方案':'围绕「'+E(plan.subject)+'」继续探索'}</strong><p>已识别主题：${E(plan.subject)} · 任务意图：${E(plan.intent)}${plan.input&&plan.output?' · '+E(plan.input)+' → '+E(plan.output):''}${plan.modality?' · 形式：'+E(plan.modality):''}${plan.constraints?.length?' · 保留条件：'+E(plan.constraints.join('、')):''}</p></div><span class="related-hint">${plan.alternativeTo?'按主要用途比较候选，不默认视为完全平替':plan.input&&plan.output?'先匹配能完成这项输入到输出任务的项目':'先找直接相关项目，再扩展到相邻方向与辅助工具'}</span></div><div class="related-lanes">${plan.lanes.map(lane=>`<section class="related-lane${lane.id===active.id?' active':''}"><div class="related-lane-title"><strong>${E(lane.title)}</strong><small>${E(lane.description)}</small></div><div class="related-chips">${lane.items.map(item=>`<button type="button" class="related-chip${lane.id===active.id&&item.query===state.activeDiscoveryQuery?' active':''}" data-discovery-lane="${E(lane.id)}" data-discovery-query="${E(item.query)}" aria-pressed="${String(lane.id===active.id&&item.query===state.activeDiscoveryQuery)}">${E(item.label)} <span>↗</span></button>`).join('')}</div></section>`).join('')}</div><p class="related-note">${E(active.note)} 点击某个方向后，会保留原始主题，并单独检索该方向。</p>`;
+ const exclusionLabels=(plan.exclusions||[]).map(x=>({
+  'video-downloader':'视频下载器','torrent-client':'BT 客户端','video-editing':'视频剪辑'
+ }[x]||x));
+ const exclusionText=exclusionLabels.join('、');
+ const conditionText=plan.constraints?.length?' · 保留条件：'+E(plan.constraints.join('、')):'';
+ const exclusionNote=exclusionText?' · 排除条件：'+E(exclusionText):'';
+ panel.innerHTML=`<div class="related-head"><div><div class="related-kicker">RELATED DISCOVERY</div><strong>${plan.alternativeTo?'寻找 '+E(plan.alternativeTo)+' 的替代方案':'围绕「'+E(plan.subject)+'」继续探索'}</strong><p>已识别主题：${E(plan.subject)} · 任务意图：${E(plan.intent)}${plan.input&&plan.output?' · '+E(plan.input)+' → '+E(plan.output):''}${plan.modality?' · 形式：'+E(plan.modality):''}${conditionText}${exclusionNote}</p></div><span class="related-hint">${plan.alternativeTo?'按主要用途比较候选，不默认视为完全平替':plan.input&&plan.output?'先匹配能完成这项输入到输出任务的项目':'先找直接相关项目，再扩展到相邻方向与辅助工具'}</span></div><div class="related-lanes">${plan.lanes.map(lane=>`<section class="related-lane${lane.id===active.id?' active':''}"><div class="related-lane-title"><strong>${E(lane.title)}</strong><small>${E(lane.description)}</small></div><div class="related-chips">${lane.items.map(item=>`<button type="button" class="related-chip${lane.id===active.id&&item.query===state.activeDiscoveryQuery?' active':''}" data-discovery-lane="${E(lane.id)}" data-discovery-query="${E(item.query)}" aria-pressed="${String(lane.id===active.id&&item.query===state.activeDiscoveryQuery)}">${E(item.label)} <span>↗</span></button>`).join('')}</div></section>`).join('')}</div><p class="related-note">${E(active.note)} 点击某个方向后，会保留原始主题，并单独检索该方向。</p>`;
 }
 function render(reset=false){
  if(reset){state.pool=select();state.page=0}
@@ -487,6 +514,25 @@ const searchCoordinator=RadarSearchCoordinator.createCoordinator({
  getState:()=>state, canSearch:()=>true, patchState:p=>Object.assign(state,p), searchKey, expand,
  nameIntent:(q,m)=>RadarSearch.nameIntent(q,m),
  fetchJson:async(url,body)=>{const r=await requestApi(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return {r,j:await r.json()};},
+ isStrictQuery:query=>!!RadarSearch.discoveryPlan(query,state.queryTranslations[query]||'')?.strictDirectEvidence,
+ enrichCandidates:(items,query)=>{
+  const plan=RadarSearch.discoveryPlan(query,state.queryTranslations[query]||'');
+  if(!plan?.strictDirectEvidence)return [];
+  const norm=value=>String(value||'').toLowerCase().replace(/[^a-z0-9\u3400-\u9fff]+/g,' ').replace(/\s+/g,' ').trim();
+  const subjects=(plan.subjectAliases||[plan.subjectTerm||plan.subject]).map(norm).filter(Boolean);
+  const intents=(plan.intentAliases||[]).map(norm).filter(Boolean);
+  const modalities=(plan.modalityAliases||[]).map(norm).filter(Boolean);
+  return items.filter(x=>!x.is_skill).map(x=>{
+   const text=norm([x.name,x.full_name,x.repo,x.description,...(x.topics||[])].join(' '));
+   const subject=subjects.some(a=>text.includes(a));
+   const intent=intents.some(a=>text.includes(a));
+   const modality=modalities.some(a=>text.includes(a));
+   return {item:x,subject,score:(subject?4:0)+(intent?2:0)+(modality?1:0)};
+  }).filter(x=>x.subject).sort((a,b)=>b.score-a.score||
+   (a.item.githubRank??Infinity)-(b.item.githubRank??Infinity)||
+   RadarSearch.metrics(b.item,'stars')-RadarSearch.metrics(a.item,'stars'))
+   .slice(0,2).map(x=>x.item);
+ },
  mergeDetail:mergeCardDetails,
  onNotice:(msg,kind)=>notice(msg,kind),
  onBusy:b=>{if(b)$('resultsGrid').setAttribute('aria-busy','true');else $('resultsGrid').removeAttribute('aria-busy');$('moreButton').disabled=b;},
@@ -494,8 +540,8 @@ const searchCoordinator=RadarSearchCoordinator.createCoordinator({
  onAfterDetail:item=>publicApi.register([item])
 
 });
-function liveSearch(next=false,variant=null){
- return searchCoordinator.search(next,variant||(!next&&state.activeDiscoveryQuery?state.activeDiscoveryQuery:null),true);
+function liveSearch(next=false,variant=null,force=false){
+ return searchCoordinator.search(next,variant||(!next&&state.activeDiscoveryQuery?state.activeDiscoveryQuery:null),force);
 }
 function liveDetail(repo,options={}){return searchCoordinator.loadDetails(repo,options)}
 async function refreshDiscovery(){
@@ -511,7 +557,7 @@ async function refreshDiscovery(){
   const moderationOK=await readTakedowns();
   render();
   if(!sameView())return;
-  if(state.query)return await liveSearch();
+  if(state.query)return await liveSearch(false,null,true);
   if(state.category==='saved')return await verifyFavorites();
   try{snapshot=await readSnapshot()}catch{readError=true}
   if(!sameView())return;
