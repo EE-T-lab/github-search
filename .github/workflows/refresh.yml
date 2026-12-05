@@ -114,7 +114,8 @@ jobs:
               ;;
           esac
           if [ -n "$FAILED_LANES" ]; then
-            echo "::warning::Some collection routes failed: $FAILED_LANES. Successful routes were retained; failed routes will retry."
+            echo "::error::Some collection routes failed: $FAILED_LANES. Successful routes were retained and deployed; failed routes will retry."
+            exit 1
           fi
           if [ "$DEPLOY_RESULT" = "failure" ]; then
             echo "::error::Pages deployment failed."
