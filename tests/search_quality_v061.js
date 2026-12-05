@@ -137,6 +137,75 @@ async function main(){
   assert.ok(!subtitleRank.some(x=>x.item.id===videoEditor.id),
     'subtitle-only intent must not surface a generic video editor');
 
+  const motrixReal=item('agalwood/Motrix','Motrix','A full-featured desktop download manager.',{
+    features:['Download queue and scheduling','Sessions restore downloads after restart','HTTP and FTP support']
+  });
+  const persepolisReal=item('persepolisdm/persepolis','Persepolis','A Python desktop download manager.',{
+    features:['Multi-segment downloading with 64 connections','Download scheduling and queuing','YouTube video support']
+  });
+  const fileCentipedeReal=item('filecxx/FileCentipede','FileCentipede','A general-purpose download manager.',{
+    features:['HTTP and HTTPS downloads','Resumable and multi-connection downloads','Queued downloads and unlimited concurrency']
+  });
+  const xdmReal=item('subhra74/xdm','XDM','A download manager and accelerator.',{
+    features:['Splits downloads across multiple connections','Resumes broken downloads','HLS and DASH video detection and torrents']
+  });
+  const a05Rank=S.rankLive([motrixReal,persepolisReal,fileCentipedeReal,xdmReal],
+    live([motrixReal,persepolisReal,fileCentipedeReal,xdmReal]),
+    '需要给几十个下载链接排队，失败自动重试并保留断点，最好有桌面界面','smart',[],doc,{sort:'relevance'});
+  assert.ok(a05Rank.filter(x=>x.tier<5).length>=3,
+    'README-backed desktop download managers with queue/resume evidence should rank as direct matches');
+  assert.ok(a05Rank.some(x=>x.item.id===xdmReal.id&&x.tier<5),
+    'multiple-connection and broken-download resume evidence should count as download-management intent');
+  const partialManagers=Array.from({length:8},(_,i)=>item('org/manager-'+i,'manager-'+i,'A desktop download manager.'));
+  const partialRank=S.rankLive(partialManagers,live(partialManagers),'下载管理器','smart',[],doc,{sort:'relevance'});
+  assert.ok(partialRank.filter(x=>x.tier===5).length<=3,
+    'subject-only candidates without function evidence should be capped');
+
+  const octaveReal=item('gnu-octave/octave','octave','GNU Octave is a high-level interpreted language primarily intended for numerical computations.',{
+    features:['GNU Octave language is similar to Matlab so most programs are portable','Numerical solutions for linear and nonlinear problems']
+  });
+  const scilabReal=item('scilab/scilab','scilab','Scilab includes hundreds of mathematical functions for engineering and science applications.',{
+    features:['2-D and 3-D graphical functions','Data analysis and numerical computing']
+  });
+  const juliaPartial=item('JuliaLang/julia','julia','A high-level, high-performance dynamic programming language for technical computing.',{
+    features:['Technical computing and numerical methods']
+  });
+  const numpyPartial=item('numpy/numpy','numpy','Fundamental package for scientific computing with Python.',{
+    features:['Multidimensional array and matrix operations']
+  });
+  const matlabRealRank=S.rankLive([octaveReal,scilabReal,juliaPartial,numpyPartial],
+    live([octaveReal,scilabReal,juliaPartial,numpyPartial]),'MATLAB 平替 开源','smart',[],doc,{sort:'relevance'});
+  assert.ok(matlabRealRank.some(x=>x.item.id===octaveReal.id&&x.tier<5));
+  assert.ok(matlabRealRank.some(x=>x.item.id===scilabReal.id&&x.tier<5));
+  assert.ok(!matlabRealRank.some(x=>x.item.id===juliaPartial.id||x.item.id===numpyPartial.id),
+    'adjacent technical-computing libraries must not be promoted as complete MATLAB alternatives');
+
+  const anil=item('Anil-matcha/AI-Youtube-Shorts-Generator','AI-Youtube-Shorts-Generator','AI YouTube Shorts Generator.',{
+    features:['Long-form YouTube video input','AI highlight detection and Whisper transcription','Automatic 9:16 vertical crop']
+  });
+  const shortcast=item('mutonby/shortcast','shortcast','Long videos to ready-to-post shorts.',{
+    features:['Finds 3-6 highlights from podcasts and talks','Cuts, captions and reframes to vertical 9:16','On-device face tracking']
+  });
+  const reelsaw=item('osbytes/reelsaw','reelsaw','Self-hosted AI-powered long-form to short-form video clipper.',{
+    features:['Research-backed clip selection','Smart reframing renders vertical 9:16 clips','Word-highlight captions']
+  });
+  const clippy=item('fralapo/clippyme','clippyme','A YouTube and file-to-shorts web app.',{
+    features:['Finds the best moments worth sharing','Cuts them into 9:16 short clips with captions','AI-selected segments']
+  });
+  const videoClipper=item('junaidify/video_clipper','video_clipper','A long-form video clipper.',{
+    features:['Extracts the most compelling moments from long-form videos','NLP transcript analysis scores every sentence','Generates SRT subtitles']
+  });
+  const c02='我有一期两小时的播客录像，想自动找出高光片段，裁成 9:16 竖屏短视频并加字幕';
+  const c02Rank=S.rankLive([anil,shortcast,reelsaw,clippy,videoClipper],
+    live([anil,shortcast,reelsaw,clippy,videoClipper]),c02,'smart',[],doc,{sort:'relevance'});
+  assert.ok(c02Rank.length>=4&&c02Rank.every(x=>x.tier<5),
+    'complete long-video-to-shorts projects with highlight, vertical and caption evidence should be surfaced');
+  for(const q of ['把长课程视频自动切成适合抖音的竖屏片段，识别重点并生成字幕',
+    '游戏直播回放自动高光检测、竖屏重构、字幕，一套完整流程']){
+    assert.equal(S.discoveryPlan(q)?.id,'long-video-highlights-vertical',
+      'course and game-stream highlight requests should resolve to long-video repurposing');
+  }
+
   const official=item('upstream/rnote','rnote','The official Rnote application.',{fork:false,stargazers_count:80});
   const fork=item('someone/rnote','rnote','A fork of Rnote with extra changes.',{fork:true,stargazers_count:50000});
   const nameRank=S.rankLive([fork,official],live([fork,official]),'Rnote','name',[],doc,{sort:'stars'});
