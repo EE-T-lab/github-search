@@ -252,8 +252,9 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
                                                  len(data["items"]), data.get("total_count") or 0)
         else:
             failure_by_lane[lane] += 1
-            failed_positions[lane] = min(int(slot["lane_position"]),
-                                         failed_positions.get(lane, int(slot["lane_position"])))
+            # Keep the first failed slot in this batch's execution order.
+            # Numeric min is wrong when a lane cursor wraps (e.g. 6 -> 0).
+            failed_positions.setdefault(lane, int(slot["lane_position"]))
             if incomplete:
                 error_code = "incomplete_results"
             elif code == 0:
@@ -282,8 +283,9 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
     for slot in slots[completed_requests:]:
         lane = slot["lane"]
         unattempted_by_lane[lane] += 1
-        failed_positions[lane] = min(int(slot["lane_position"]),
-                                     failed_positions.get(lane, int(slot["lane_position"])))
+        # If no earlier request failed for this lane, retry the first
+        # unattempted slot in execution order.
+        failed_positions.setdefault(lane, int(slot["lane_position"]))
 
     # The planner advances optimistically. Roll back the first failed or
     # unattempted query in each lane so it is retried on the next round.
