@@ -45,6 +45,7 @@
       searchKey,
       expand,
       nameIntent,
+      nameLookup,
       fetchJson,
       enrichCandidates,
       isStrictQuery,
@@ -66,7 +67,7 @@
 
       const key = searchKey(), seq = st.liveSeq + 1, q = st.query.trim();
       const named = nameIntent(q, st.mode) || st.mode === 'name' || /^https?:\/\/github\.com\//i.test(q);
-      const raw = sanitizeTerm(variant || (named ? q.replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/$/, '') : q), q);
+      const raw = sanitizeTerm(variant || (named ? (typeof nameLookup === 'function' ? nameLookup(q) : q.replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/$/, '')) : q), q);
       const terms = buildSearchTerms(q, raw, named, variant, expand, sanitizeTerm, isStrictQuery);
       const previous = st.liveKey === key ? st.live : [];
       const tracks = (next && st.liveKey === key ? (st.liveTracks || []).filter(t => t.more).slice(0,1)
@@ -97,7 +98,7 @@
           successful.push({term:track.term,...j});
         }
         if (!next && !variant && !named && successful.length && typeof enrichCandidates === 'function') {
-          const targets = (enrichCandidates(items, q) || []).filter(x => x?.repo).slice(0, 2);
+          const targets = (enrichCandidates(items, q) || []).filter(x => x?.repo).slice(0, 20);
           for (const candidate of targets) {
             if (!current()) return;
             try {
