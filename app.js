@@ -487,6 +487,7 @@ const searchCoordinator=RadarSearchCoordinator.createCoordinator({
  getState:()=>state, canSearch:()=>true, patchState:p=>Object.assign(state,p), searchKey, expand,
  nameIntent:(q,m)=>RadarSearch.nameIntent(q,m),
  fetchJson:async(url,body)=>{const r=await requestApi(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return {r,j:await r.json()};},
+ isStrictQuery:query=>!!RadarSearch.discoveryPlan(query,state.queryTranslations[query]||'')?.strictDirectEvidence,
  enrichCandidates:(items,query)=>{
   const plan=RadarSearch.discoveryPlan(query,state.queryTranslations[query]||'');
   if(!plan?.strictDirectEvidence)return [];
