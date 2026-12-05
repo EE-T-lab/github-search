@@ -79,7 +79,8 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
         })
         result, output = self.evaluate(report)
         self.assertFalse(result["publish"])
-        self.assertEqual(result["status"], "limited")
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(output["status"], "partial")
         self.assertEqual(output["failed_lanes"], "C_new")
 
     def test_refresh_workflow_commits_snapshot_only_after_successful_build(self):
