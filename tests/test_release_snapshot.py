@@ -156,6 +156,31 @@ class SnapshotTests(unittest.TestCase):
             saved_state = json.loads(cursor.read_text(encoding="utf-8"))
             self.assertEqual(saved_state["lane_cursors"]["A_new"], a_count - 1)
 
+    def test_successful_lane_cursor_advances_across_wraparound(self):
+        with working_directory() as directory:
+            snapshot, cursor = (Path(directory) / name for name in ("snapshot.json", "cursor.json"))
+            when = dt.datetime(2026, 11, 30, tzinfo=dt.timezone.utc)
+            pool = collector.snapshot_planner.build_four_lane_queries(today=when.date())
+            a_count = sum(item["lane"] == "A_new" for item in pool)
+            state = {
+                "lane_cursors": {"A_new": a_count - 1, "B_active": 0, "C_mature": 0, "D_niche": 0},
+                "pages": {},
+            }
+            cursor.write_text(json.dumps(state), encoding="utf-8")
+
+            report = collector.run_snapshot_round(
+                snapshot, cursor, now=when, budget=8,
+                request=lambda *_: (200, {"items": [repo(7)], "total_count": 1}, {}),
+            )
+            self.assertEqual(report["status"], "updated")
+            self.assertEqual(report["completed_requests"], 8)
+
+            saved_state = json.loads(cursor.read_text(encoding="utf-8"))
+            next_slots, _ = collector.snapshot_planner.select_batch_slots(
+                saved_state, budget=1, today=when.date())
+            self.assertEqual(next_slots[0]["lane"], "A_new")
+            self.assertEqual(next_slots[0]["lane_position"], 1)
+
     def test_takedown_during_cooldown_can_publish_an_empty_snapshot(self):
         with working_directory() as directory:
             snapshot, cursor = directory / "snapshot.json", directory / "state.json"
