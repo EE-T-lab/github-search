@@ -47,7 +47,7 @@ test('actively submits both Chinese and English terms; advances and deduplicates
   }
  });
  await mock.search();
- assert.deepEqual(calls.map(c=>[c.query,c.page,c.force]),[['屏幕录制',1,true],['screen recording',1,true]]);
+ assert.deepEqual(calls.map(c=>[c.query,c.page,c.force]),[['屏幕录制',1,false],['screen recording',1,false]]);
  assert.equal(state.live.length,3);assert.equal(state.liveSource,'live');
  await mock.search(true);await mock.search(true);
  assert.deepEqual(calls.slice(2).map(c=>[c.query,c.page]),[['屏幕录制',2],['screen recording',2]]);
@@ -69,7 +69,7 @@ test('an exact bilingual need ranks the relevant official candidates first',()=>
  assert(ranked.slice(0,2).some(x=>x.item.name==='local-recorder'));
 });
 
-test('search uses the official remaining window without inheriting the core limit',async()=>{
+test('search keeps the six-request site cap even when GitHub exposes ten',async()=>{
  const state=new Map(), started=Date.parse('2026-11-30T12:00:00Z');
  let now=started,calls=0;
  const api=Api.create({plans:{},wait:async()=>{},clock:()=>now,read:k=>state.get(k),write:(k,v)=>state.set(k,v),
@@ -77,12 +77,12 @@ test('search uses the official remaining window without inheriting the core limi
    'x-ratelimit-resource':'search','x-ratelimit-limit':'10','x-ratelimit-remaining':String(Math.max(0,8-calls++)),
    'x-ratelimit-reset':String((now+15000)/1000)}})});
  const query=async()=> (await api.request('/api/search',{body:JSON.stringify({query:'limit',page:1,force:true})})).json();
- for(let i=0;i<9;i++)assert.equal((await query()).items.length,1);
+ for(let i=0;i<6;i++)assert.equal((await query()).items.length,1);
  assert.equal((await query()).limited,true);
- assert.equal(calls,9);
+ assert.equal(calls,6);
  now+=61000;
  assert.equal((await query()).items.length,1);
- assert.equal(calls,10);
+ assert.equal(calls,7);
 });
 
 test('new takedown suppresses cached hits and details during API hold',async()=>{
