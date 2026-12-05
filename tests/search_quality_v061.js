@@ -86,7 +86,9 @@ async function main(){
   }});
   const response=await api.request('/api/search',{body:JSON.stringify({query:'Rnote',page:1,name:true,force:true})});
   const result=await response.json();
-  assert.equal(requests[0].searchParams.get('q'),'Rnote in:name fork:false');
+  assert.equal(requests[0].searchParams.get('q'),'Rnote in:name');
+  assert.doesNotMatch(requests[0].searchParams.get('q'),/fork:false|fork:true|fork:only/,
+    'name search should rely on GitHub default fork exclusion rather than an undocumented qualifier');
   assert.equal(result.items[0].fork,false,'API normalization must retain fork metadata');
 
   console.log('PASS: unverified results default-hidden; download manager, MATLAB alternative and vertical video intent; target exclusion; upstream-first name search.');
