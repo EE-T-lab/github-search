@@ -38,7 +38,7 @@ test('actively submits both Chinese and English terms; advances and deduplicates
  const state={query:'屏幕录制',mode:'smart',liveSeq:0,live:[],pool:[]};
  const mock=Coordinator.createCoordinator({
   getState:()=>state,canSearch:()=>true,patchState:p=>Object.assign(state,p),searchKey:()=>state.query,
-  expand:()=>['screen recording'],nameIntent:()=>false,onBusy:()=>{},onNotice:()=>{},
+  expand:()=>['screen recording'],nameIntent:()=>false,shouldExpand:async()=>true,onBusy:()=>{},onNotice:()=>{},
   onRender:()=>{state.pool=state.live;},
   fetchJson:async(url,body)=>{
    calls.push(body);
@@ -47,10 +47,10 @@ test('actively submits both Chinese and English terms; advances and deduplicates
   }
  });
  await mock.search();
- assert.deepEqual(calls.map(c=>[c.query,c.page,c.force]),[['屏幕录制',1,true],['screen recording',1,true]]);
+ assert.deepEqual(calls.map(c=>[c.query,c.page,c.force]),[['screen recording',1,true],['屏幕录制',1,false]]);
  assert.equal(state.live.length,3);assert.equal(state.liveSource,'live');
  await mock.search(true);await mock.search(true);
- assert.deepEqual(calls.slice(2).map(c=>[c.query,c.page]),[['屏幕录制',2],['screen recording',2]]);
+ assert.deepEqual(calls.slice(2).map(c=>[c.query,c.page]),[['screen recording',2],['屏幕录制',2]]);
  assert.equal(state.live.length,5);assert.equal(state.liveMore,false);
  await mock.search();
  assert.equal(calls.length,6);
@@ -110,4 +110,75 @@ test('directional PDF search prioritizes PDF-to-Word evidence',()=>{
  ];
  const ranked=globalThis.RadarSearch.rankLive(rows,new Set(rows.map(x=>x.id)),'PDF转Word','smart',['pdf to docx'],()=>null,{sort:'relevance'});
  assert.equal(ranked[0].item.name,'pdf2docx');
+});
+
+test('coordinator skips the fallback query when relevance is sufficient',async()=>{
+ const calls=[];
+ const state={query:'WebGPU着色器调试',mode:'smart',liveSeq:0,live:[],pool:[]};
+ const mock=Coordinator.createCoordinator({
+  getState:()=>state,canSearch:()=>true,patchState:p=>Object.assign(state,p),searchKey:()=>state.query,
+  expand:()=>['WebGPU shader debugger','WGSL shader debugging'],nameIntent:()=>false,
+  shouldExpand:async()=>false,onBusy:()=>{},onNotice:()=>{},onRender:()=>{},
+  fetchJson:async(url,body)=>{calls.push(body);return {r:{ok:true},j:{items:[{id:'sample/one'}],page:1,more:false,total:1}};}
+ });
+ await mock.search();
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].query,'WebGPU shader debugger');
+});
+
+test('coordinator never attempts fallback after rate limit',async()=>{
+ const calls=[];
+ const state={query:'Rust异步运行时可视化',mode:'smart',liveSeq:0,live:[],pool:[]};
+ const mock=Coordinator.createCoordinator({
+  getState:()=>state,canSearch:()=>true,patchState:p=>Object.assign(state,p),searchKey:()=>state.query,
+  expand:()=>['Rust async runtime','Tokio runtime visualization'],nameIntent:()=>false,
+  shouldExpand:async()=>true,onBusy:()=>{},onNotice:()=>{},onRender:()=>{},
+  fetchJson:async(url,body)=>{calls.push(body);return {r:{ok:true},j:{limited:true,status:'cooldown',items:[]}};}
+ });
+ await mock.search();
+ assert.equal(calls.length,1);
+});
+
+test('technical anchors and product alternatives produce focused discovery plans',()=>{
+ require('../search-index.js');
+ const cases=[
+  ['WebGPU着色器调试','webgpu-shader-debugging','WebGPU shader'],
+  ['Rust异步运行时可视化','rust-async-runtime-visualization','Rust async runtime'],
+  ['高斯泼溅三维重建','gaussian-splatting-reconstruction','3D Gaussian Splatting'],
+  ['ChatGPT平替','chatgpt-alternative','ChatGPT alternative'],
+  ['微信平替','wechat-alternative','WeChat alternative']
+ ];
+ for(const [query,id,primary] of cases){
+  const plan=globalThis.RadarSearch.discoveryPlan(query);
+  assert.equal(plan?.id,id,query);
+  assert.equal(plan?.primaryQuery,primary,query);
+  assert(globalThis.RadarSearch.queryPlan(query).online.includes(primary.toLowerCase()),query);
+ }
+});
+
+test('existing Notion, MCP, GIS and exact-name paths remain recognized',()=>{
+ require('../search-index.js');
+ const notion=globalThis.RadarSearch.discoveryPlan('Notion平替');
+ assert.equal(notion?.id,'notion-alternative');
+ assert(globalThis.RadarSearch.queryPlan('MCP').online.includes('mcp'));
+ assert(globalThis.RadarSearch.queryPlan('GIS').online.includes('gis'));
+ assert.equal(globalThis.RadarSearch.nameIntent('ripgrep','name'),true);
+ assert.equal(globalThis.RadarSearch.nameIntent('BurntSushi/ripgrep','smart'),true);
+});
+
+test('search budget preflight exposes remaining budget, cache and cooldown without spending requests',async()=>{
+ const state=new Map();let calls=0;
+ const api=Api.create({plans:{},wait:async()=>{},read:k=>state.get(k),write:(k,v)=>state.set(k,v),
+  fetcher:async()=>{calls++;return new Response(JSON.stringify({total_count:1,items:[sample('budget')]}));}});
+ const before=api.searchBudgetStatus('budget-query',1,false,false);
+ assert.equal(before.limit,6);assert.equal(before.used,0);assert.equal(before.remaining,6);
+ assert.equal(before.canRequest,true);
+ await api.request('/api/search',{body:JSON.stringify({query:'budget-query',page:1,force:true})});
+ const cached=api.searchBudgetStatus('budget-query',1,false,false);
+ assert.equal(cached.cached,true);assert.equal(cached.canRequest,true);
+ assert.equal(cached.used,1);assert.equal(cached.remaining,5);
+ state.set('hold:search',Date.now()+30000);
+ const cooling=api.searchBudgetStatus('other-query',1,false,false);
+ assert.equal(cooling.cooldown,true);assert.equal(cooling.canRequest,false);
+ assert.equal(calls,1);
 });

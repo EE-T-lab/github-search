@@ -88,13 +88,19 @@ def rate_delay(headers, now, status):
 
 
 def category_for(text):
-    for category, pattern in (("skills", r"skills?|mcp|agents?"),
-                              ("data", r"datasets?|model weights|llm|machine.learning|models?"),
-                              ("dev", r"library|framework|sdk|developer.tools|api"),
-                              ("software", r"app|application|desktop|editor|game|gui|software|gis")):
-        if re.search(r"\b(?:" + pattern + r")\b", text, re.I):
-            return category
-    return "dev"
+    # Strong product-type evidence wins over incidental words in a repository description.
+    if re.search(r"\b(?:skills?|mcp|agents?)\b", text, re.I):
+        return "skills"
+    if re.search(r"\b(?:datasets?|model weights|llm|machine learning|models?)\b", text, re.I):
+        return "data"
+    # Explicit developer artefacts must not be misclassified by words such as "app".
+    if re.search(r"\b(?:sdk|software development kit|library|framework|boilerplate|starter template|developer tools?|api client|api wrapper|code generator)\b", text, re.I):
+        return "dev"
+    if re.search(r"\b(?:desktop application|desktop app|mobile app|application|app|player|downloader|client|gui|editor|game|software|gis)\b", text, re.I):
+        return "software"
+    if re.search(r"\b(?:api|framework|library|package|module|plugin|extension|compiler|runtime|cli|command line|terminal)\b", text, re.I):
+        return "dev"
+    return "other"
 
 
 def normalize(meta, stamp, previous):
