@@ -86,6 +86,11 @@ async function main(){
   assert.ok(!strictVideo.some(x=>x.item.id===verticalOnly.id),
     'vertical reframing and subtitles alone must not prove long-video highlight extraction');
   assert.equal(S.discoveryPlan('把播客剪成短视频并加字幕')?.id,'long-video-highlights-vertical');
+  const podcast=item('acme/podcast-shorts','podcast-shorts','Podcast to shorts repurposing with automatic clip generation, vertical video reframing and subtitles.');
+  const podcastRank=S.rankLive([podcast],live([podcast]),'把播客剪成短视频并加字幕','smart',
+    ['long video highlight clips vertical video subtitles'],doc,{sort:'relevance'});
+  assert.ok(podcastRank.some(x=>x.item.id===podcast.id),
+    'podcast-to-shorts projects with explicit clip-generation evidence should be discoverable');
 
   const official=item('upstream/rnote','rnote','The official Rnote application.',{fork:false,stargazers_count:80});
   const fork=item('someone/rnote','rnote','A fork of Rnote with extra changes.',{fork:true,stargazers_count:50000});
