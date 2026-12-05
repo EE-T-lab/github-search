@@ -212,7 +212,7 @@ const constraintRules=[
  {key:'开源',re:/(?:开源|源码开放|开放源代码|\bopen[- ]source\b)/i,aliases:['open source','open-source']},
  {key:'离线',re:/(?:离线|无网|断网|\boffline\b)/i,aliases:['offline','no internet']},
  {key:'本地',re:/(?:本地|自己电脑|本机|自托管|家里搭|局域网|\blocal\b|\bself-hosted\b)/i,aliases:['local','self-hosted']},
- {key:'免登录',re:/(?:免登录|不用登录|无需登录|免注册|无需注册)/i,aliases:['no login','no account']},
+ {key:'免登录',re:/(?:免登录|不用登录|无需登录|免注册|无需注册|不要(?:云端)?(?:账号|账户)|(?:不需要|不用|无需)(?:云端)?(?:账号|账户)|不想注册(?:账号|账户)?)/i,aliases:['no login','no account']},
  {key:'免安装',re:/(?:免安装|不用安装|无需安装|不用装软件)/i,aliases:['portable','no install']},
  {key:'浏览器',re:/(?:浏览器|网页直接|打开网页|web browser)/i,aliases:['web','browser']},
  {key:'Windows',re:/(?:\bwindows\b|\bwin\b|Windows系统)/i,aliases:['windows']},
