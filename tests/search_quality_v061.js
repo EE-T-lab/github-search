@@ -1,0 +1,76 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const S=(require('../search-index.js'),globalThis.RadarSearch);
+const Api=require('../public-api.js');
+
+function item(id,name,description,extra={}){
+  return {id,repo:id,full_name:id,name,description,topics:[],features:[],stargazers_count:100,forks_count:10,...extra};
+}
+const live=rows=>new Set(rows.map(x=>x.id.toLowerCase()));
+const doc=()=>null;
+
+async function main(){
+  const downloadPlan=S.discoveryPlan('下载管理');
+  assert.equal(downloadPlan.id,'download-manager');
+  assert.equal(downloadPlan.primaryQuery,'open source download manager');
+  const manager=item('acme/download-manager','download-manager','Open source download manager with a download queue, resume interrupted downloads and multi-connection support.');
+  const unrelated=item('acme/weather','weather','Weather forecasts and climate visualization for desktop users.');
+  const downloadRank=S.rankLive([manager,unrelated],live([manager,unrelated]),'下载管理','smart',['open source download manager'],doc,{sort:'relevance'});
+  assert.ok(downloadRank.some(x=>x.item.id===manager.id&&x.tier<5));
+  assert.ok(!downloadRank.some(x=>x.item.id===unrelated.id));
+
+  const hidden=S.rankLive([unrelated],live([unrelated]),'下载管理','smart',[],doc,{sort:'relevance'});
+  assert.equal(hidden.length,0,'unverified live API hits must be hidden by default');
+  const expanded=S.rankLive([unrelated],live([unrelated]),'下载管理','smart',[],doc,{sort:'relevance',unverifiedLimit:1});
+  assert.equal(expanded.length,1,'unverified hits may be exposed only by an explicit capped opt-in');
+  assert.equal(expanded[0].tier,5);
+
+  const matlabPlan=S.discoveryPlan('替代 MATLAB');
+  assert.equal(matlabPlan.id,'matlab-alternative');
+  assert.equal(matlabPlan.alternativeTo,'MATLAB');
+  const octave=item('gnu-octave/octave','octave','GNU Octave is a MATLAB compatible high-level language for scientific computing and numerical analysis.');
+  const matlab=item('mathworks/matlab','matlab','MATLAB is a numerical computing environment.');
+  const matlabRank=S.rankLive([octave,matlab],live([octave,matlab]),'替代 MATLAB','smart',['open source MATLAB alternative scientific computing'],doc,{sort:'relevance'});
+  assert.ok(matlabRank.some(x=>x.item.id===octave.id),'a documented MATLAB-compatible alternative should remain');
+  assert.ok(!matlabRank.some(x=>x.item.id===matlab.id),'the product being replaced must not appear as its own alternative');
+
+  const videoQuery='长视频剪竖屏高光+字幕';
+  const videoPlan=S.discoveryPlan(videoQuery);
+  assert.equal(videoPlan.id,'long-video-highlights-vertical');
+  assert.match(videoPlan.primaryQuery,/long video.*highlight.*vertical/i);
+  assert.match(videoPlan.output,/竖屏高光短视频/);
+  const video=item('acme/video-shorts','video-shorts','Long video repurposing with video highlight detection, automatic vertical video reframing and subtitle generation.');
+  const videoRank=S.rankLive([video,unrelated],live([video,unrelated]),videoQuery,'smart',['long video highlight clips vertical video subtitles'],doc,{sort:'relevance'});
+  assert.ok(videoRank.some(x=>x.item.id===video.id&&x.tier<5));
+  assert.ok(!videoRank.some(x=>x.item.id===unrelated.id));
+
+  const official=item('upstream/rnote','rnote','The official Rnote application.',{fork:false,stargazers_count:80});
+  const fork=item('someone/rnote','rnote','A fork of Rnote with extra changes.',{fork:true,stargazers_count:50000});
+  const nameRank=S.rankLive([fork,official],live([fork,official]),'Rnote','name',[],doc,{sort:'stars'});
+  assert.equal(nameRank[0].item.id,official.id,'the upstream repository must rank ahead of a higher-star fork');
+
+  const app=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8').replace(/\r\n/g,'\n');
+  const selectStart=app.indexOf('function select('),selectEnd=app.indexOf('function usefulCardText',selectStart);
+  assert.ok(selectStart>=0&&selectEnd>selectStart);
+  const selectSource=app.slice(selectStart,selectEnd);
+  assert.match(selectSource,/return ranked\.map\(r=>r\.item\);/);
+  assert.doesNotMatch(selectSource,/rows\.filter\(x=>!rankedIds\.has/,'unranked live results must not be appended after relevance ranking');
+
+  const requests=[];
+  const api=Api.create({plans:{},wait:async()=>{},read:()=>null,write:()=>{},fetcher:async(raw)=>{
+    const url=new URL(raw);requests.push(url);
+    return new Response(JSON.stringify({total_count:1,items:[{
+      id:7,full_name:'upstream/rnote',html_url:'https://github.com/upstream/rnote',private:false,fork:false,
+      stargazers_count:80,forks_count:10,description:'Rnote official application',topics:[]
+    }]}));
+  }});
+  const response=await api.request('/api/search',{body:JSON.stringify({query:'Rnote',page:1,name:true,force:true})});
+  const result=await response.json();
+  assert.equal(requests[0].searchParams.get('q'),'Rnote in:name fork:false');
+  assert.equal(result.items[0].fork,false,'API normalization must retain fork metadata');
+
+  console.log('PASS: unverified results default-hidden; download manager, MATLAB alternative and vertical video intent; target exclusion; upstream-first name search.');
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});

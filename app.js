@@ -181,8 +181,7 @@ function select({unseen=false,priority=[]}={}){
    x=>({intro:state.translations[x.id]?.description||x.description,lines:x.features,zh:state.translations[x.id]?.features||[]}),
    {sort:state.sort,metric:(x,f)=>RadarSearch.metrics(metricRecord(x),f)},direction?'':state.queryTranslations[state.query]||'');
   state.matches=new Map(ranked.map(r=>[r.item.id,r]));
-  const rankedIds=new Set(ranked.map(r=>r.item.id));
-  return [...ranked.map(r=>r.item),...rows.filter(x=>!rankedIds.has(x.id))];
+  return ranked.map(r=>r.item);
  }
  if(state.category==='saved')return rows;
  if(!state.explore&&state.category==='top')rows=rows.filter(x=>metricValue(x)>=1000).sort((a,b)=>metricValue(b)-metricValue(a));
