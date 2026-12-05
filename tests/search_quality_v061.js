@@ -86,6 +86,10 @@ async function main(){
   assert.ok(!strictVideo.some(x=>x.item.id===verticalOnly.id),
     'vertical reframing and subtitles alone must not prove long-video highlight extraction');
   assert.equal(S.discoveryPlan('把播客剪成短视频并加字幕')?.id,'long-video-highlights-vertical');
+  assert.notEqual(S.discoveryPlan('播客剪辑软件')?.id,'long-video-highlights-vertical',
+    'generic podcast editing must not be conflated with podcast-to-shorts');
+  assert.notEqual(S.discoveryPlan('长视频剪辑软件')?.id,'long-video-highlights-vertical',
+    'generic long-video editing must not be conflated with highlight-to-shorts');
   const podcast=item('acme/podcast-shorts','podcast-shorts','Podcast to shorts repurposing with automatic clip generation, vertical video reframing and subtitles.');
   const podcastRank=S.rankLive([podcast],live([podcast]),'把播客剪成短视频并加字幕','smart',
     ['long video highlight clips vertical video subtitles'],doc,{sort:'relevance'});
