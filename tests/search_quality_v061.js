@@ -63,6 +63,11 @@ async function main(){
   assert.ok(strictMatlab.some(x=>x.item.id===octave.id));
   assert.ok(!strictMatlab.some(x=>x.item.id===genericScientific.id),
     'generic scientific computing evidence alone must not prove MATLAB alternative status');
+  const scilab=item('scilab/scilab','scilab','Scilab includes hundreds of mathematical functions. A high-level programming language for engineering and science applications, mathematical operations, data analysis, optimization, statistics, signal processing and 2-D & 3-D visualization.');
+  const scilabRank=S.rankLive([scilab],live([scilab]),'MATLAB 平替','smart',
+    ['open source MATLAB alternative scientific computing'],doc,{sort:'relevance'});
+  assert.ok(scilabRank.some(x=>x.item.id===scilab.id),
+    'named scientific-computing alternatives should remain discoverable when their README documents the relevant capabilities');
   const matlabLaneRank=S.rankLive([octave,matlab],live([octave,matlab]),
     'GNU Octave MATLAB compatible scientific computing','smart',[],doc,
     {sort:'relevance',excludeAlternativeTo:'MATLAB'});
