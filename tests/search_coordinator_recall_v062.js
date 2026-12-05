@@ -7,7 +7,7 @@ assert.deepEqual(
   C.buildSearchTerms('MATLAB 平替','MATLAB 平替',false,null,()=>[
     'open source MATLAB alternative','GNU Octave MATLAB compatible',
     'Scilab scientific computing','Julia numerical computing'
-  ],sanitize),
+  ],sanitize,()=>true),
   ['open source MATLAB alternative','GNU Octave MATLAB compatible','Scilab scientific computing'],
   'Chinese task queries should use up to three English search lanes instead of sending the raw Chinese sentence'
 );
@@ -17,6 +17,11 @@ assert.deepEqual(
   ],sanitize),
   ['download manager','desktop download manager','download queue resume'],
   'English queries should retain the original query and add two distinct recall variants'
+);
+assert.deepEqual(
+  C.buildSearchTerms('屏幕录制','屏幕录制',false,null,()=>['screen recording','screen capture','desktop recorder'],sanitize,()=>false),
+  ['屏幕录制','screen recording','screen capture'],
+  'broad Chinese exploration should preserve the raw phrase and add English expansion'
 );
 assert.deepEqual(
   C.buildSearchTerms('Rnote','Rnote',true,null,()=>['Rnote app','Rnote notes'],sanitize),
@@ -47,6 +52,7 @@ async function main(){
       'Julia numerical computing'
     ],
     nameIntent:()=>false,
+    isStrictQuery:()=>true,
     fetchJson:async(url,body)=>{
       calls.push({url,body});
       if(url==='/api/search'){
