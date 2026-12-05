@@ -453,7 +453,9 @@ def main():
     print(json.dumps(report, ensure_ascii=False, indent=2))
     if args.verify_live:
         write_changed(directory / "requests.json", report)
-    return 1 if report["status"] == "failed" and (args.verify_live or not report["snapshot_ready"]) else 0
+    # Collection outcomes are surfaced by the workflow health job. Return zero
+    # after a valid report/state write so failed lane health is persisted too.
+    return 0
 
 
 if __name__ == "__main__":
