@@ -190,12 +190,8 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
     cooling = int(state.get("hold_until", 0)) > now.timestamp()
     slots = []
     if not cooling and budget > 0:
-        slots, _ = snapshot_planner.select_batch_slots(
-            json.loads(json.dumps(state)), min(budget, 8), now.date())
-        # select_batch_slots mutates a copy; persist the selected cursor state.
-        _, selected_state = snapshot_planner.select_batch_slots(
-            json.loads(json.dumps(state)), min(budget, 8), now.date())
-        state = selected_state
+        # Keep the planner's selected cursor state for this round.
+        slots, state = snapshot_planner.select_batch_slots(state, min(budget, 8), now.date())
         pages = state.setdefault("pages", {})
         cursors = state.setdefault("lane_cursors", {})
     if cooling:
@@ -334,8 +330,9 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
             health["last_success_at"] = last_success_by_lane[lane]
             health["status"] = "degraded"
 
+    round_finished_at = (dt.datetime.now(dt.timezone.utc) if real_clock else now).isoformat(timespec="seconds")
     if all_lanes_succeeded:
-        last_full_success_at = round_started_at
+        last_full_success_at = round_finished_at
     state["last_any_success_at"] = last_any_success_at or None
     state["last_full_success_at"] = last_full_success_at
     state["lane_health"] = lane_health
@@ -366,7 +363,6 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
         # Takedown moderation may be published even when collection is unavailable.
         status = "moderated"
 
-    round_finished_at = (dt.datetime.now(dt.timezone.utc) if real_clock else now).isoformat(timespec="seconds")
     snapshot_written = bool(slots or cooling or removed)
     if snapshot_written:
         unique_by_name = {}
