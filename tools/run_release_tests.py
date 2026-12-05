@@ -4,7 +4,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-PYTHON_TESTS = ("test_release_snapshot.py",)
+PYTHON_TESTS = ("test_release_snapshot.py", "test_collection_workflow_outputs.py")
 JS_TESTS = (
     "release_search.js", "search_v0419.js",
     "search_threebody_intent_v046.js", "search_intent_extraction_v045.js",

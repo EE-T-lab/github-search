@@ -18,7 +18,9 @@ jobs:
     permissions:
       contents: write
     outputs:
-      publish: ${{ steps.build.outputs.publish }}
+      publish: ${{ steps.collect.outputs.publish }}
+      status: ${{ steps.collect.outputs.status }}
+      failed_lanes: ${{ steps.collect.outputs.failed_lanes }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -26,26 +28,43 @@ jobs:
       - name: Validate release
         run: python3 tools/run_release_tests.py
       - name: Collect GitHub REST repository data
+        id: collect
+        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python3 scripts/build_live_snapshot.py
+        run: |
+          report="$RUNNER_TEMP/collection-report.json"
+          set +e
+          python3 scripts/build_live_snapshot.py > "$report"
+          collector_exit=$?
+          set -e
+          if [ -s "$report" ]; then
+            cat "$report"
+          else
+            printf '{"status":"invalid_or_unwritten","snapshot_ready":false,"failed_lanes":[]}\n' > "$report"
+          fi
+          python3 scripts/collection_workflow_outputs.py "$report" "$GITHUB_OUTPUT" "$GITHUB_EVENT_NAME" "$collector_exit"
+          exit "$collector_exit"
       - name: Validate and build Pages artifact
         id: build
-        run: |
-          if [ "$GITHUB_EVENT_NAME" = push ] && ! python3 -c 'import json; exit(not json.load(open("data/live_feed_snapshot.json")).get("last_success_at"))'; then
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          python3 tools/build_public_site.py --output _site --require-cloud-data
-          echo "publish=true" >> "$GITHUB_OUTPUT"
-      - name: Commit changed snapshot and cursor
+        if: steps.collect.outputs.publish == 'true'
+        run: python3 tools/build_public_site.py --output _site --require-cloud-data
+      - name: Commit validated snapshot and cursor
+        if: steps.collect.outcome == 'success' && steps.collect.outputs.publish == 'true' && steps.build.outcome == 'success'
         run: |
           git add -- data/live_feed_snapshot.json data/snapshot_state.json
           if git diff --cached --quiet; then exit 0; fi
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Update GitHub discovery snapshot'
           git push origin HEAD
+      - name: Commit cursor and cooldown state without snapshot
+        if: steps.collect.outcome == 'success' && steps.collect.outputs.publish != 'true' && (steps.collect.outputs.status == 'unchanged' || steps.collect.outputs.status == 'limited' || steps.collect.outputs.status == 'cooldown')
+        run: |
+          git add -- data/snapshot_state.json
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Update GitHub discovery collection cursor'
+          git push origin HEAD
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
-        if: steps.build.outputs.publish == 'true'
+        if: steps.collect.outputs.publish == 'true'
         with:
           path: _site
   deploy:
@@ -63,3 +82,42 @@ jobs:
       - name: Deploy GitHub Pages
         id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+  health:
+    needs: [collect, deploy]
+    if: always() && needs.collect.result != 'skipped'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Surface collection health
+        env:
+          COLLECT_RESULT: ${{ needs.collect.result }}
+          DEPLOY_RESULT: ${{ needs.deploy.result }}
+          COLLECT_STATUS: ${{ needs.collect.outputs.status }}
+          FAILED_LANES: ${{ needs.collect.outputs.failed_lanes }}
+        run: |
+          if [ "$COLLECT_RESULT" != "success" ]; then
+            echo "::error::Collection job failed before a reliable result was recorded."
+            exit 1
+          fi
+          case "$COLLECT_STATUS" in
+            failed|invalid_or_unwritten|collector_error)
+              echo "::error::GitHub collection failed or exited unexpectedly. The last valid snapshot was retained and not deployed."
+              exit 1
+              ;;
+            limited|cooldown)
+              echo "::warning::GitHub Search is rate-limited or cooling down. The last valid snapshot was retained."
+              ;;
+            updated|moderated|unchanged)
+              ;;
+            *)
+              echo "::error::Missing or unknown collection status: $COLLECT_STATUS"
+              exit 1
+              ;;
+          esac
+          if [ -n "$FAILED_LANES" ]; then
+            echo "::error::Some collection routes failed: $FAILED_LANES. Successful routes were retained and deployed; failed routes will retry."
+            exit 1
+          fi
+          if [ "$DEPLOY_RESULT" = "failure" ]; then
+            echo "::error::Pages deployment failed."
+            exit 1
+          fi
