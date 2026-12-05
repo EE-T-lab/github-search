@@ -2,8 +2,8 @@
 (function(root){'use strict';
  const repoRE=/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
  const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
- function create({plans,read=()=>null,write=()=>{},fetcher=(...args)=>fetch(...args),clock=()=>Date.now(),wait=ms=>new Promise(r=>setTimeout(r,ms)),media:mediaEnabled=true,allowed=()=>true}){
-  let pending={search:null,core:null},last={search:0,core:0}; const cache=new Map(),known=new Map();
+ function create({plans,read=()=>null,write=()=>{},fetcher=(...args)=>fetch(...args),clock=()=>Date.now(),wait=ms=>new Promise(r=>setTimeout(r,ms)),withBudgetLock=(_,fn)=>fn(),media:mediaEnabled=true,allowed=()=>true}){
+  const pending={search:null,core:null},last={search:0,core:0},cache=new Map(),known=new Map(),searchInFlight=new Map(),detailsInFlight=new Map();
   let reportedSearchLimit=0;
   const pause=(text)=>({limited:true,status:text,items:[],total:0,more:false});
   function cleanMeta(m){
@@ -13,7 +13,6 @@
    return {id:repo,repo,full_name:repo,name:repo.split('/')[1],html_url:'https://github.com/'+repo,source:'https://github.com/'+repo+'#readme',api_source:'https://api.github.com',api_url:'https://api.github.com/repos/'+repo,github_id:m.id??null,fork:!!m.fork,homepage:typeof m.homepage==='string'?m.homepage:'',archived:!!m.archived,disabled:!!m.disabled,description,raw_intro:description,features:[],raw_features:[],topics,category,funny:/\b(game|creative|funny|joke|sandbox|generative.art|visualization|simulation)\b/i.test(text),is_skill:false,origin:'live_metadata',zh:/[\u3400-\u9fff]/.test(description),stargazers_count:m.stargazers_count,forks_count:m.forks_count,created_at:m.created_at||null,updated_at:m.updated_at||null,pushed_at:m.pushed_at||null,default_branch:m.default_branch||'HEAD',metrics_observed_at:now,forks_observed_at:now,observed_at:now,history:[]};
   }
   async function get(path,kind){
-   let now=clock();
    // Search 与 Core 使用独立的并发槽位和节流时钟；README 补充不能阻塞用户主动搜索，反之亦然。
    const resource=path.startsWith('/repos/')?'core':'search';
    if(pending[resource]){
@@ -21,19 +20,26 @@
     await pending[resource].catch(()=>{});
     if(pending[resource])return pause('正在读取其他项目，请稍后重试。');
    }
-   now=clock();
    const holdKey='hold:'+resource;
-   const holdUntil=Math.max(Number(read(holdKey))||0,resource==='search'?(Number(read('hold'))||0):0);
-   if(holdUntil>now)return pause('GitHub '+(resource==='search'?'搜索':'README 读取')+'请求冷却中，约 '+Math.ceil((holdUntil-now)/1000)+' 秒后可再试。');
-   const historyKey=resource==='core'?'history_core':'history';
-   const saved=read(historyKey), windowMs=resource==='core'?3600000:60000;
-   const history=(Array.isArray(saved)?saved:[]).filter(t=>Number.isFinite(t)&&now-t>=0&&now-t<windowMs);
-   const minute=history.filter(t=>now-t<60000).length;
-   // Reserve part of the shared Search window for manual search when browsing discoveries.
-   const searchLimit=Math.min(9,reportedSearchLimit||6);
-   const minuteLimit=resource==='core'?6:kind==='feed'?Math.min(4,searchLimit):searchLimit;
-   if((resource==='core'&&history.length>=30)||minute>=minuteLimit)return pause('GitHub '+(resource==='search'?'搜索':'README 读取')+'请求预算暂时用完，已有内容仍可浏览。');
-   let run=(async()=>{await wait(Math.max(0,1200-(clock()-last[resource])));last[resource]=clock();history.push(last[resource]);write(historyKey,history);
+   const resourceLabel=resource==='search'?'搜索':'README 读取';
+   const run=(async()=>{
+    await wait(Math.max(0,1200-(clock()-last[resource])));
+    const blocked=await withBudgetLock(resource,()=>{
+     const now=clock();
+     const holdUntil=Math.max(Number(read(holdKey))||0,resource==='search'?(Number(read('hold'))||0):0);
+     if(holdUntil>now)return pause('GitHub '+resourceLabel+'请求冷却中，约 '+Math.ceil((holdUntil-now)/1000)+' 秒后可再试。');
+     const historyKey=resource==='core'?'history_core':'history',saved=read(historyKey);
+     const windowMs=resource==='core'?3600000:60000;
+     const history=(Array.isArray(saved)?saved:[]).filter(t=>Number.isFinite(t)&&now-t>=0&&now-t<windowMs);
+     const minute=history.filter(t=>now-t<60000).length;
+     const searchLimit=Math.min(6,reportedSearchLimit||6);
+     const minuteLimit=resource==='core'?6:kind==='feed'?Math.min(4,searchLimit):searchLimit;
+     if((resource==='core'&&history.length>=30)||minute>=minuteLimit)return pause('GitHub '+resourceLabel+'请求预算暂时用完，已有内容仍可浏览。');
+     last[resource]=now;
+     write(historyKey,[...history,now]);
+     return null;
+    });
+    if(blocked)return blocked;
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
     try{
      const r=await fetcher('https://api.github.com'+path,{method:'GET',headers:{Accept:'application/vnd.github+json'},credentials:'omit',redirect:'error',cache:'no-store',signal:controller.signal});
@@ -49,33 +55,62 @@
       const responseAt=clock();
       const advised=Math.max(remaining==='0'&&Number.isFinite(reset)?reset:0,Number.isFinite(retry)?retry:0);
       const until=advised>responseAt?advised:responseAt+60000;
-      write('hold:'+resource,until);
+      await withBudgetLock(resource,()=>write(holdKey,Math.max(Number(read(holdKey))||0,until)));
       if(limited)return pause('GitHub 官方 API 暂时限流，约 '+Math.ceil((until-clock())/1000)+' 秒后可再试。');
      }
-     if(!r.ok)return {error:true,status:'GitHub 返回 HTTP '+r.status};
+     if(!r.ok)return {error:true,http_status:r.status,status:'GitHub 返回 HTTP '+r.status};
      return {payload:await r.json(),link:r.headers.get('link')||''};
     }catch{return {error:true,status:'GitHub 暂时无法连接，保留已有内容。'};}finally{clearTimeout(timer);}
    })();pending[resource]=run;try{return await run;}finally{if(pending[resource]===run)pending[resource]=null;}
   }
   async function search(q,page,kind='search',force=false,name=false){
-   const key=JSON.stringify([q,page,name]),old=cache.get(key);
-   if(!force&&old&&clock()-old.at<120000)return {...old.value,items:old.value.items.filter(x=>allowed(x.repo)),cached:true,status:'历史 API 查询缓存 · '+new Date(old.at).toLocaleString('zh-CN')};
-   const lookup=repoRE.test(q)?'repo:'+q:name?q+' in:name':q;
+   const exact=repoRE.test(q);
+   const lookup=exact?'repo:'+q:name?q+' in:name':q;
    const path='/search/repositories?'+new URLSearchParams({q:lookup,per_page:100,page:String(page)});
+   const key=JSON.stringify([lookup.toLowerCase(),page]),old=cache.get(key);
+   const permitted=value=>({...value,items:value.items?.filter(x=>allowed(x.repo))});
+   if(!force&&old&&clock()>=old.at&&clock()-old.at<120000)
+    return permitted({...old.value,cached:true,status:'历史 API 查询缓存 · '+new Date(old.at).toLocaleString('zh-CN')});
+   if(searchInFlight.has(key))return permitted(await searchInFlight.get(key));
+   const active=exact?searchExact(q,page,key):searchPage(path,page,kind,key);
+   searchInFlight.set(key,active);
+   try{return permitted(await active);}finally{searchInFlight.delete(key);}
+  }
+  function saveSearch(key,value){
+   if(!value.incomplete){cache.delete(key);cache.set(key,{at:clock(),value});}
+   while(cache.size>24)cache.delete(cache.keys().next().value);
+   return value;
+  }
+  async function searchExact(repo,page,key){
+   if(page!==1||!allowed(repo))return {items:[],page,total:0,more:false,status:'此 GitHub 仓库暂不可展示。'};
+   const result=await get('/repos/'+repo,'detail');
+   if(!result.payload&&result.http_status!==404)return {...result,page};
+   const item=result.payload?cleanMeta(result.payload):null;
+   if(result.payload&&(!item||item.repo.toLowerCase()!==repo.toLowerCase()))return {error:true,status:'没有取得可确认的 GitHub 公开仓库。'};
+   if(item)known.set(item.repo.toLowerCase(),item);
+   return saveSearch(key,{items:item?[item]:[],page,total:item?1:0,more:false,incomplete:false,cached:false,
+    checked_at:new Date(clock()).toISOString(),
+    status:item?'已直接核对 GitHub 官方仓库。':'未找到此公开 GitHub 仓库。'});
+  }
+  async function searchPage(path,page,kind,key){
    const result=await get(path,kind);
    if(!result.payload)return {...result,page};
    const data=result.payload;
    if(!Array.isArray(data.items)||!Number.isInteger(data.total_count))return {error:true,status:'GitHub 返回的数据格式无效。'};
-   const raw=data.items,items=[...new Map(raw.map((meta,i)=>{const item=cleanMeta(meta);return item&&{...item,githubRank:(page-1)*100+i+1}}).filter(Boolean).reverse().map(x=>[x.repo.toLowerCase(),x])).values()].sort((a,b)=>a.githubRank-b.githubRank);
+   const raw=data.items,unique=new Map();
+   raw.forEach((meta,i)=>{
+    const item=cleanMeta(meta);if(!item)return;
+    const id=Number.isSafeInteger(item.github_id)&&item.github_id>0?'github:'+item.github_id:item.repo.toLowerCase();
+    if(!unique.has(id))unique.set(id,{...item,githubRank:(page-1)*100+i+1});
+   });
+   const items=[...unique.values()];
    for(const x of items)if(!known.has(x.repo.toLowerCase()))known.set(x.repo.toLowerCase(),x);
    while(known.size>5000)known.delete(known.keys().next().value);
    const total=data.total_count;
    const value={items,page,total,more:page<10&&(/rel="next"/.test(result.link)||raw.length===100&&page*100<Math.min(1000,total)),
     incomplete:!!data.incomplete_results,cached:false,checked_at:new Date(clock()).toISOString(),
     status:data.incomplete_results?'GitHub 实时搜索返回部分结果。':items.length?'已完成 GitHub 实时搜索。':'已查询 GitHub，未取得匹配的公开仓库。'};
-   if(!value.incomplete){cache.delete(key);cache.set(key,{at:clock(),value});}
-   while(cache.size>24)cache.delete(cache.keys().next().value);
-   return value;
+   return saveSearch(key,value);
   }
   async function feed(body){
    const scene=typeof body.scene==='string'&&/^[a-z0-9_-]{1,32}$/i.test(body.scene)?body.scene:'';
@@ -173,6 +208,13 @@
    return {item,status:'已核对 GitHub 官方仓库。'};
   }
   async function detail(repo){
+   const key=repo.toLowerCase();
+   if(detailsInFlight.has(key))return detailsInFlight.get(key);
+   const active=loadReadme(repo);
+   detailsInFlight.set(key,active);
+   try{return await active;}finally{detailsInFlight.delete(key);}
+  }
+  async function loadReadme(repo){
    if(!repoRE.test(repo)||!allowed(repo))return {error:true,status:'此 GitHub 仓库暂不可展示。'};
    const item=known.get(repo.toLowerCase());if(!item)return {status:'可打开 GitHub 原文查看项目说明。'};
    const priorCheck=Date.parse(item.readme_details_checked_at||'');
@@ -180,6 +222,7 @@
    if(Number.isFinite(priorCheck)&&clock()>=priorCheck&&clock()-priorCheck<detailTtl)
     return {item,status:'已使用缓存的 README 功能证据。'};
    const result=await get('/repos/'+repo+'/readme','detail');if(!result.payload)return result;
+   if(!allowed(repo))return {error:true,status:'此 GitHub 仓库暂不可展示。'};
    const doc=result.payload;let text='';try{const bytes=Uint8Array.from(atob(String(doc.content||'').replace(/\s/g,'')),c=>c.charCodeAt(0));text=new TextDecoder().decode(bytes).slice(0,200000);}catch{}
    if(!text)return {status:'README 暂无可读取文字，请查看 GitHub 原文。'};
    // Evidence-only README extraction: prefer functional sections and action-oriented bullets.
@@ -219,7 +262,7 @@
    known.set(repo.toLowerCase(),updated);
    return {item:updated,status:features.length?'已从 README 提取可核实的功能要点。':existingFeatures.length?'已保留已有功能说明。':'README 未提供可可靠提取的功能要点，继续显示仓库简介。'};
   }
-  return {async request(url,options={}){let b;try{b=JSON.parse(options.body||'{}');}catch{return reply({status:'请求格式无效。'},400);}if(!b||typeof b!=='object'||Array.isArray(b))return reply({status:'请求格式无效。'},400);let r;if(url==='/api/search'){let q=String(b.query||'').trim();const p=Number(b.page);if(!q||q.length>200||!/^([\p{L}\p{N} .+\-/])+$/u.test(q.replace(/ in:name$/,''))||!Number.isInteger(p)||p<1||p>10)return reply({status:'搜索条件无效。'},400);r=await search(q,p,'search',b.force===true,b.name===true&&!repoRE.test(q));}else if(url==='/api/feed')r=await feed(b);else if(url==='/api/repository')r=await repository(String(b.repo||''));else if(url==='/api/details')r=await detail(String(b.repo||''));else return reply({status:'此操作需要独立服务。'},400);return reply(r,r.error?502:200);},register(items){for(const x of items||[])if(x?.repo&&repoRE.test(x.repo)&&allowed(x.repo)&&!x.is_skill)known.set(x.repo.toLowerCase(),x);}};
+  return {async request(url,options={}){let b;try{b=JSON.parse(options.body||'{}');}catch{return reply({status:'请求格式无效。'},400);}if(!b||typeof b!=='object'||Array.isArray(b))return reply({status:'请求格式无效。'},400);let r;if(url==='/api/search'){let q=String(b.query||'').trim();const p=Number(b.page);if(!q||q.length>200||!/^[\p{L}\p{N} .+#_\-/]+$/u.test(q.replace(/ in:name$/,''))||!Number.isInteger(p)||p<1||p>10)return reply({status:'搜索条件无效。'},400);r=await search(q,p,'search',b.force===true,b.name===true&&!repoRE.test(q));}else if(url==='/api/feed')r=await feed(b);else if(url==='/api/repository')r=await repository(String(b.repo||''));else if(url==='/api/details')r=await detail(String(b.repo||''));else return reply({status:'此操作需要独立服务。'},400);return reply(r,r.error?502:200);},register(items){for(const x of items||[])if(x?.repo&&repoRE.test(x.repo)&&allowed(x.repo)&&!x.is_skill)known.set(x.repo.toLowerCase(),x);}};
  }
  const api={create};if(typeof module==='object'&&module.exports)module.exports=api;else root.RadarPublicApi=api;
 })(typeof window==='undefined'?globalThis:window);

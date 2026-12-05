@@ -4,7 +4,7 @@ const safe=s=>{try{let u=new URL(s);return u.protocol==='https:'&&!u.username&&!
 const state={
  snapshotMeta:null, blockedRepos:new Set(), feedItems:[], onlineItems:[], feedBusy:false, feedContinuous:false,
  dailyFreshRepos:[], dailySeen:local('dr050_daily_seen',[]), dailyHistory:local('dr049_daily_history',{}), dailyDate:'',
- previewIds:new Set(), live:[], liveKey:'', liveTerm:'', liveTracks:[], liveMore:false, liveTotal:null, liveBusy:false, liveSeq:0,
+ previewIds:new Set(), live:[], liveKey:'', livePlanKey:'', liveTerm:'', liveTracks:[], liveMore:false, liveTotal:null, liveBusy:false, liveSeq:0,
  liveSource:'', liveCheckedAt:'', compareIds:local('dr0412_compare_ids',[]), compareOpen:false,
  scene:'everyday', sceneMatches:new Map(), explore:false, hiddenRepos:local('dr047_hidden_repos',[]),
  discoverySeen:local('dr046_discovery_seen',[]), seenAt:local('dr051_seen_at',{}), trendMode:'', category:'daily',
@@ -68,8 +68,14 @@ const officialRecord=x=>canonicalRepo(x)&&allowed(x.repo)&&x.api_source===offici
  Number.isInteger(x.stargazers_count)&&x.stargazers_count>=0&&Number.isInteger(x.forks_count)&&x.forks_count>=0;
 const apiSession=new Map();
 const publicApi=RadarPublicApi.create({plans:RadarPublicPlans,media:false,allowed,
- read:key=>key==='seen'?seenRepoIds():key==='hidden'?state.hiddenRepos:apiSession.get(key),
- write:(key,value)=>apiSession.set(key,value)
+ read:key=>key==='seen'?seenRepoIds():key==='hidden'?state.hiddenRepos:
+  /^(?:history(?:_core)?|hold(?::search|:core)?)$/.test(key)?local('dr117_api_'+key,apiSession.get(key)):apiSession.get(key),
+ write:(key,value)=>{
+  apiSession.set(key,value);
+  if(/^(?:history(?:_core)?|hold(?::search|:core)?)$/.test(key))store('dr117_api_'+key,value);
+ },
+ withBudgetLock:(resource,reserve)=>navigator.locks?.request?
+  navigator.locks.request('discovery-radar-api:'+resource,reserve):reserve()
 });
 const requestApi=(url,options)=>publicApi.request(url,options);
 const searchSourceLabel=()=>({cache:'历史 API 查询缓存',live:'GitHub 实时搜索',retained:'此前取得的 GitHub 结果'}[state.liveSource]||'等待 GitHub 查询');
@@ -96,7 +102,7 @@ function notice(text,kind=''){
  const el=$('noticeBar');el.className='notice-bar '+kind;el.title=text;el.textContent=text;
 }
 function clearSearchNotice(){
- state.liveSeq++;state.liveBusy=false;state.liveKey='';state.live=[];state.liveTracks=[];state.liveMore=false;
+ state.liveSeq++;state.liveBusy=false;state.liveKey='';state.livePlanKey='';state.live=[];state.liveTracks=[];state.liveMore=false;
  state.liveTotal=null;state.liveSource='';state.liveCheckedAt='';state.activeDiscoveryLane='direct';state.activeDiscoveryQuery='';
  $('resultsGrid').removeAttribute('aria-busy');notice('');
 }
@@ -109,6 +115,7 @@ async function readTakedowns(){
   if(!Array.isArray(data.blocked_repos)||data.blocked_repos.some(repo=>typeof repo!=='string'||!officialRepo.test(repo)))return false;
   state.blockedRepos=new Set(data.blocked_repos.map(repo=>repo.toLowerCase()));
   for(const field of ['feedItems','onlineItems','live','pool'])state[field]=state[field].filter(x=>allowed(x.repo));
+  state.liveTracks=state.liveTracks.map(track=>({...track,items:track.items.filter(x=>allowed(x.repo))}));
   state.page=Math.min(state.page,Math.max(0,Math.ceil(state.pool.length/8)-1));
   return true;
  }catch{return false;}
@@ -483,8 +490,8 @@ function render(reset=false){
  const hasNext=state.page+1<Math.ceil(rows.length/8);
  $('refreshButton').textContent=state.query?'↻ 重新搜索':'↻ 刷新发现';
  $('refreshButton').disabled=state.feedBusy||state.liveBusy;
- $('shuffleButton').disabled=state.feedBusy||(!hasNext&&!discovering);
- $('shuffleButton').textContent=hasNext||discovering?'⤨ 换一批':'已到最后一批';
+ $('shuffleButton').disabled=state.feedBusy||!hasNext;
+ $('shuffleButton').textContent=hasNext?'⤨ 换一批':'已到最后一批';
  $('prevBatch').hidden=state.page===0;
  $('explorePreferences').hidden=!state.explore||!!state.query;
  $('feedMore').hidden=true;$('sceneRefresh').hidden=true;$('laneRefresh').hidden=true;
@@ -542,6 +549,16 @@ const searchCoordinator=RadarSearchCoordinator.createCoordinator({
 });
 function liveSearch(next=false,variant=null,force=false){
  return searchCoordinator.search(next,variant||(!next&&state.activeDiscoveryQuery?state.activeDiscoveryQuery:null),force);
+}
+function submitSearchInput(event){
+ event.preventDefault();
+ const query=$('searchInput').value.trim();
+ if(query.toLowerCase()!==state.query.trim().toLowerCase()||state.activeDiscoveryQuery)clearSearchNotice();
+ state.explore=false;state.query=query;state.activeDiscoveryLane='direct';
+ if(state.category==='saved')state.category='top';
+ state.resource='all';state.usage='all';
+ render(true);
+ return liveSearch();
 }
 function liveDetail(repo,options={}){return searchCoordinator.loadDetails(repo,options)}
 async function refreshDiscovery(){
@@ -621,7 +638,7 @@ $('translationToggle').onclick=async()=>{
  }catch(e){notice('Edge 翻译暂不可用：'+e.message+'。仍可浏览原文。','warning');}
 };
 $('queryTranslate').onclick=async()=>{let q=state.query;if(!q||state.mode==='name'||!/[\u3400-\u9fff]/.test(q))return;if(!('Translator'in window)){notice('当前浏览器不支持本地翻译功能。原搜索结果仍可使用。','warning');return}let b=$('queryTranslate');b.disabled=true;try{let opts={sourceLanguage:'zh-Hans',targetLanguage:'en'};if(!queryTranslator){let a=await Translator.availability(opts);if(a==='unavailable')throw Error('当前语言对不可用');notice('正在准备中文转英文语言包。下载期间仍可浏览当前结果。');queryTranslator=await Translator.create(opts)}let translated=String(await queryTranslator.translate(q)).trim().slice(0,200);if(!translated||!/[a-z]/i.test(translated))throw Error('未生成有效英文');state.queryTranslations[q]=translated;store('dr044_query_translations',state.queryTranslations);if(state.query===q&&state.mode!=='name'){render(true);notice('已将英文译文加入检索：'+translated+'。原始中文查询仍保留。');liveSearch(false,translated)}}catch(e){notice('搜索词翻译暂不可用：'+e.message,'warning')}finally{b.disabled=false}};
-$('sceneChoices').onclick=e=>{let b=e.target.closest('[data-scene]');if(b&&RadarDiscovery.scenes.some(x=>x.id===b.dataset.scene)){state.scene=b.dataset.scene;render(true)}};$('dailyDate').onchange=()=>{state.dailyDate=$('dailyDate').value;render(true)};$('searchSort').onchange=()=>{state.sort=$('searchSort').value;render(true)};$('exploreButton').onclick=()=>{clearSearchNotice();if(state.explore){state.explore=false;state.category='top';state.resource='all';state.query='';$('searchInput').value='';render(true);return}state.explore=true;state.category='top';state.resource='all';state.query='';$('searchInput').value='';render(true)};$('searchForm').onsubmit=e=>{e.preventDefault();clearSearchNotice();state.explore=false;state.query=$('searchInput').value.trim();state.activeDiscoveryLane='direct';if(state.category==='saved')state.category='top';state.resource='all';state.usage='all';render(true);liveSearch()} ;$('searchModes').onclick=e=>{let b=e.target.closest('[data-mode]');if(b){clearSearchNotice();state.mode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(v=>{const active=v===b;v.classList.toggle('active',active);v.setAttribute('aria-pressed',String(active))});$('searchForm').querySelector('[type=submit]').textContent='搜索 ↗';$('searchInput').placeholder=state.mode==='name'?'输入项目名称或 owner/repo……':'输入中文关键词、功能或一个想法……';if(state.query){render(true);liveSearch()}}};$('categoryNav').onclick=e=>{let b=e.target.closest('[data-category]');if(b){clearSearchNotice();state.explore=false;state.category=b.dataset.category;state.dailyDate='';state.resource='all';state.query='';$('searchInput').value='';render(true);if(state.category==='saved')verifyFavorites();}};$('resourceFilters').onclick=e=>{let b=e.target.closest('[data-resource]');if(b){state.resource=b.dataset.resource;render(true)}};$('usageFilters').onclick=e=>{let b=e.target.closest('[data-usage]');if(b){state.usage=b.dataset.usage;render(true)}};document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{clearSearchNotice();state.explore=false;$('searchInput').value=b.dataset.prompt;state.query=b.dataset.prompt;state.mode='smart';state.category='top';state.resource='all';document.querySelectorAll('[data-mode]').forEach(v=>{const active=v.dataset.mode==='smart';v.classList.toggle('active',active);v.setAttribute('aria-pressed',String(active))});render(true);liveSearch()});$('shuffleButton').onclick=()=>{
+$('sceneChoices').onclick=e=>{let b=e.target.closest('[data-scene]');if(b&&RadarDiscovery.scenes.some(x=>x.id===b.dataset.scene)){state.scene=b.dataset.scene;render(true)}};$('dailyDate').onchange=()=>{state.dailyDate=$('dailyDate').value;render(true)};$('searchSort').onchange=()=>{state.sort=$('searchSort').value;render(true)};$('exploreButton').onclick=()=>{clearSearchNotice();if(state.explore){state.explore=false;state.category='top';state.resource='all';state.query='';$('searchInput').value='';render(true);return}state.explore=true;state.category='top';state.resource='all';state.query='';$('searchInput').value='';render(true)};$('searchForm').onsubmit=submitSearchInput;$('searchModes').onclick=e=>{let b=e.target.closest('[data-mode]');if(b){clearSearchNotice();state.mode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(v=>{const active=v===b;v.classList.toggle('active',active);v.setAttribute('aria-pressed',String(active))});$('searchForm').querySelector('[type=submit]').textContent='搜索 ↗';$('searchInput').placeholder=state.mode==='name'?'输入项目名称或 owner/repo……':'输入中文关键词、功能或一个想法……';if(state.query){render(true);liveSearch()}}};$('categoryNav').onclick=e=>{let b=e.target.closest('[data-category]');if(b){clearSearchNotice();state.explore=false;state.category=b.dataset.category;state.dailyDate='';state.resource='all';state.query='';$('searchInput').value='';render(true);if(state.category==='saved')verifyFavorites();}};$('resourceFilters').onclick=e=>{let b=e.target.closest('[data-resource]');if(b){state.resource=b.dataset.resource;render(true)}};$('usageFilters').onclick=e=>{let b=e.target.closest('[data-usage]');if(b){state.usage=b.dataset.usage;render(true)}};document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{clearSearchNotice();state.explore=false;$('searchInput').value=b.dataset.prompt;state.query=b.dataset.prompt;state.mode='smart';state.category='top';state.resource='all';document.querySelectorAll('[data-mode]').forEach(v=>{const active=v.dataset.mode==='smart';v.classList.toggle('active',active);v.setAttribute('aria-pressed',String(active))});render(true);liveSearch()});$('shuffleButton').onclick=()=>{
  const seen=new Set(seenRepoIds());
  let next=state.page+1;
  while(next*8<state.pool.length){
@@ -635,7 +652,7 @@ $('sceneChoices').onclick=e=>{let b=e.target.closest('[data-scene]');if(b&&Radar
   }
   next++;
  }
- if(!state.query&&state.category!=='saved')refreshDiscovery();
+ if(!state.query&&state.category!=='saved')notice('已到最后一批。需要更多项目时，可以点击「刷新发现」。');
 };
 $('prevBatch').onclick=()=>{if(state.page>0){state.page--;render()}};$('restoreHidden').onclick=()=>{state.hiddenRepos=[];store('dr047_hidden_repos',[]);render(true)};$('resetSeen').onclick=()=>{if(!(state.resetSeenConfirmUntil>Date.now())){state.resetSeenConfirmUntil=Date.now()+5000;$('resetSeen').textContent='再次点击确认重置';notice('5秒内再次点击，可清除本机浏览记录。');clearTimeout(state.resetSeenTimer);state.resetSeenTimer=setTimeout(()=>{if(Date.now()>=state.resetSeenConfirmUntil){state.resetSeenConfirmUntil=0;$('resetSeen').textContent='重置浏览记录'}},5000);return}clearTimeout(state.resetSeenTimer);state.resetSeenConfirmUntil=0;state.discoverySeen=[];state.dailySeen=[];state.seenAt={};displayedThisSession.clear();state.dailyHistory={};store('dr051_seen_at',{});store('dr046_discovery_seen',[]);store('dr050_daily_seen',[]);store('dr049_daily_history',{});render(true);notice('本机推荐浏览记录已清除。')};$('refreshButton').onclick=refreshDiscovery;$('laneRefresh').onclick=refreshDiscovery;$('compareShow').onclick=()=>{state.compareOpen=!state.compareOpen;renderCompare()};$('compareClear').onclick=()=>{state.compareOpen=false;setCompare([])};$('compareNames').onclick=e=>{let b=e.target.closest('[data-remove-compare]');if(b)setCompare(compareItems().map(x=>x.id).filter(id=>id!==b.dataset.removeCompare))};$('exportSaved').onclick=exportSaved;
 $('shareHtml').onclick=()=>{const p=sharePayload();downloadShare(RadarToolboxShare.renderStandaloneHtml(p),'Discovery-Radar-我的工具箱.html','text/html;charset=utf-8');$('shareStatus').textContent='分享网页已生成，可直接发给朋友或放到静态网站。'};
