@@ -85,11 +85,25 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
         self.assertEqual(output["status"], "limited")
         self.assertEqual(output["failed_lanes"], "C_new")
 
+    def test_complete_unchanged_round_can_publish_freshness_timestamp(self):
+        report = json.dumps({
+            "status": "refreshed", "snapshot_ready": True,
+            "successful_lanes": ["A_new", "B_active", "C_mature", "D_niche"],
+            "failed_lanes": [], "planned_requests": 4,
+            "requests": [{"lane": lane, "http_status": 200}
+                         for lane in ["A_new", "B_active", "C_mature", "D_niche"]],
+        })
+        result, output = self.evaluate(report)
+        self.assertTrue(result["publish"])
+        self.assertEqual(result["status"], "refreshed")
+        self.assertEqual(output["publish"], "true")
+
     def test_incomplete_successful_lanes_are_rejected_even_without_failed_lane_report(self):
         report = json.dumps({
             "status": "updated", "snapshot_ready": True,
             "successful_lanes": ["A_new", "B_active"],
             "failed_lanes": [], "planned_requests": 2, "completed_requests": 2,
+            "requests": [{"lane": "A_new", "http_status": 200}, {"lane": "B_active", "http_status": 200}],
         })
         result, output = self.evaluate(report)
         self.assertFalse(result["publish"])
@@ -102,6 +116,7 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
             "status": "updated", "snapshot_ready": True,
             "successful_lanes": ["A_new", "B_active", "C_mature", "D_niche"],
             "failed_lanes": ["A_new"], "planned_requests": 8, "completed_requests": 4,
+            "requests": [{"lane": lane, "http_status": 200} for lane in ["A_new", "B_active", "C_mature", "D_niche"]],
         })
         result, _ = self.evaluate(report)
         self.assertFalse(result["publish"])
@@ -135,7 +150,7 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
     def test_partial_lane_failures_fail_health_after_preserving_successful_routes(self):
         workflow_text = (ROOT / ".github" / "workflows" / "refresh.yml").read_text(encoding="utf-8")
         self.assertIn(
-            'echo "::error::Some collection routes failed: $FAILED_LANES. The previous published snapshot was retained; failed routes will retry."',
+            'echo "::error::The collection batch was incomplete. The previous published snapshot was retained; incomplete lanes will retry."',
             workflow_text,
         )
         health_step = workflow_text.split("Surface collection health", 1)[1]
