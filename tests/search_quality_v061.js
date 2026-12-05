@@ -15,6 +15,10 @@ async function main(){
   const downloadPlan=S.discoveryPlan('下载管理');
   assert.equal(downloadPlan.id,'download-manager');
   assert.equal(downloadPlan.primaryQuery,'open source download manager');
+  assert.equal(S.discoveryPlan('下载管理器支持断点续传')?.id,'download-manager');
+  assert.notEqual(S.discoveryPlan('视频下载管理器')?.id,'download-manager','video downloaders must not be routed to generic download managers');
+  assert.notEqual(S.discoveryPlan('YouTube 视频下载器')?.id,'download-manager','video downloaders must remain a separate intent');
+  assert.notEqual(S.discoveryPlan('BT 下载客户端')?.id,'download-manager','torrent clients must remain a separate intent');
   const manager=item('acme/download-manager','download-manager','Open source download manager with a download queue, resume interrupted downloads and multi-connection support.');
   const unrelated=item('acme/weather','weather','Weather forecasts and climate visualization for desktop users.');
   const downloadRank=S.rankLive([manager,unrelated],live([manager,unrelated]),'下载管理','smart',['open source download manager'],doc,{sort:'relevance'});
@@ -27,6 +31,14 @@ async function main(){
   assert.equal(expanded.length,1,'unverified hits may be exposed only by an explicit capped opt-in');
   assert.equal(expanded[0].tier,5);
 
+  const weakCandidate=item('acme/space-pulse','space-pulse','A toolkit for 星际脉冲编排 workflows.');
+  const weakRank=S.rankLive([weakCandidate],live([weakCandidate]),
+    '星际脉冲编排器','smart',[],doc,{sort:'relevance'});
+  assert.ok(weakRank.some(x=>x.item.id===weakCandidate.id&&x.tier===5),
+    'evidence-backed near-phrase matches must remain visible below stronger matches');
+  assert.ok(weakRank.find(x=>x.item.id===weakCandidate.id).evidence.some(x=>x.startsWith('近似词组：')),
+    'weak matches must retain the lexical evidence explaining their lower confidence');
+
   const matlabPlan=S.discoveryPlan('替代 MATLAB');
   assert.equal(matlabPlan.id,'matlab-alternative');
   assert.equal(matlabPlan.alternativeTo,'MATLAB');
@@ -35,6 +47,12 @@ async function main(){
   const matlabRank=S.rankLive([octave,matlab],live([octave,matlab]),'替代 MATLAB','smart',['open source MATLAB alternative scientific computing'],doc,{sort:'relevance'});
   assert.ok(matlabRank.some(x=>x.item.id===octave.id),'a documented MATLAB-compatible alternative should remain');
   assert.ok(!matlabRank.some(x=>x.item.id===matlab.id),'the product being replaced must not appear as its own alternative');
+  const matlabLaneRank=S.rankLive([octave,matlab],live([octave,matlab]),
+    'GNU Octave MATLAB compatible scientific computing','smart',[],doc,
+    {sort:'relevance',excludeAlternativeTo:'MATLAB'});
+  assert.ok(matlabLaneRank.some(x=>x.item.id===octave.id));
+  assert.ok(!matlabLaneRank.some(x=>x.item.id===matlab.id),
+    'related discovery lane queries must preserve the original alternative target exclusion');
 
   const videoQuery='长视频剪竖屏高光+字幕';
   const videoPlan=S.discoveryPlan(videoQuery);
