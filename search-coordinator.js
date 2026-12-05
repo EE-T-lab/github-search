@@ -17,12 +17,15 @@
     return [...map.values()];
   }
 
-  function buildSearchTerms(query, raw, named, variant, expand, sanitizeTerm) {
+  function buildSearchTerms(query, raw, named, variant, expand, sanitizeTerm, isStrictQuery) {
     if (named || variant) return [raw];
     const expanded = (typeof expand === 'function' ? expand(query) : [])
       .map(term => sanitizeTerm(term, '')).filter(Boolean);
     const chinese = /[\u3400-\u9fff]/.test(query);
-    const candidates = chinese ? expanded : [raw, ...expanded];
+    const strict = typeof isStrictQuery === 'function' && isStrictQuery(query);
+    // Keep the raw Chinese phrase for broad exploration; strict task plans spend
+    // their bounded request budget on the English subject/function search lanes.
+    const candidates = chinese && !strict ? [raw, ...expanded] : chinese ? expanded : [raw, ...expanded];
     const seen = new Set(), terms = [];
     for (const term of candidates) {
       const key = term.toLowerCase();
@@ -44,6 +47,7 @@
       nameIntent,
       fetchJson,
       enrichCandidates,
+      isStrictQuery,
       onNotice,
       onBusy,
       onRender,
@@ -63,7 +67,7 @@
       const key = searchKey(), seq = st.liveSeq + 1, q = st.query.trim();
       const named = nameIntent(q, st.mode) || st.mode === 'name' || /^https?:\/\/github\.com\//i.test(q);
       const raw = sanitizeTerm(variant || (named ? q.replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/$/, '') : q), q);
-      const terms = buildSearchTerms(q, raw, named, variant, expand, sanitizeTerm);
+      const terms = buildSearchTerms(q, raw, named, variant, expand, sanitizeTerm, isStrictQuery);
       const previous = st.liveKey === key ? st.live : [];
       const tracks = (next && st.liveKey === key ? (st.liveTracks || []).filter(t => t.more).slice(0,1)
         : terms.map(term => ({term, page: 0, name: named && !variant})));
