@@ -60,7 +60,7 @@
   async function search(q,page,kind='search',force=false,name=false){
    const key=JSON.stringify([q,page,name]),old=cache.get(key);
    if(!force&&old&&clock()-old.at<120000)return {...old.value,items:old.value.items.filter(x=>allowed(x.repo)),cached:true,status:'历史 API 查询缓存 · '+new Date(old.at).toLocaleString('zh-CN')};
-   const lookup=repoRE.test(q)?'repo:'+q:name?q+' in:name fork:false':q;
+   const lookup=repoRE.test(q)?'repo:'+q:name?q+' in:name':q;
    const path='/search/repositories?'+new URLSearchParams({q:lookup,per_page:100,page:String(page)});
    const result=await get(path,kind);
    if(!result.payload)return {...result,page};
