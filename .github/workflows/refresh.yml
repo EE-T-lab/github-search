@@ -43,38 +43,14 @@ jobs:
           else
             printf '{"status":"invalid_or_unwritten","snapshot_ready":false,"failed_lanes":[]}\n' > "$report"
           fi
-          python3 - "$report" "$GITHUB_OUTPUT" "$GITHUB_EVENT_NAME" <<'PY'
-          import json
-          import sys
-          from pathlib import Path
-
-          try:
-              report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-          except (OSError, ValueError):
-              report = {}
-          status = report.get("status")
-          if not isinstance(status, str) or not status:
-              status = "invalid_or_unwritten"
-          failed = report.get("failed_lanes", [])
-          if not isinstance(failed, list):
-              failed = []
-          ready = report.get("snapshot_ready") is True
-          if collector_exit != 0 and status not in {"failed", "invalid_or_unwritten"}:
-              status = "collector_error"
-          changed = status in {"updated", "moderated"}
-          publish = collector_exit == 0 and ready and (changed or sys.argv[3] == "push")
-          with open(sys.argv[2], "a", encoding="utf-8") as output:
-              output.write(f"publish={str(publish).lower()}\n")
-              output.write(f"status={status}\n")
-              output.write("failed_lanes=" + ",".join(str(x) for x in failed) + "\n")
-          PY
+          python3 scripts/collection_workflow_outputs.py "$report" "$GITHUB_OUTPUT" "$GITHUB_EVENT_NAME" "$collector_exit"
           exit "$collector_exit"
       - name: Validate and build Pages artifact
         id: build
         if: steps.collect.outputs.publish == 'true'
         run: python3 tools/build_public_site.py --output _site --require-cloud-data
       - name: Commit changed snapshot and cursor
-        if: always() && steps.collect.outcome != 'skipped' && steps.build.outcome != 'failure'
+        if: always() && steps.collect.outcome == 'success' && steps.build.outcome != 'failure'
         run: |
           git add -- data/live_feed_snapshot.json data/snapshot_state.json
           if git diff --cached --quiet; then exit 0; fi
