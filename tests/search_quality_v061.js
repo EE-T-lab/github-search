@@ -164,6 +164,28 @@ async function main(){
     'name search should rely on GitHub default fork exclusion rather than an undocumented qualifier');
   assert.equal(result.items[0].fork,false,'API normalization must retain fork metadata');
 
-  console.log('PASS: unverified results default-hidden; download manager, MATLAB alternative and vertical video intent; target exclusion; upstream-first name search.');
+  const readmeRequests=[];
+  const readmeText='## Features\n- Supports a download queue and resumes interrupted downloads.\n- Provides multi-connection downloads.';
+  const detailApi=Api.create({plans:{},media:false,wait:async()=>{},read:()=>null,write:()=>{},fetcher:async(raw)=>{
+    const url=new URL(raw);readmeRequests.push(url.pathname);
+    if(url.pathname==='/search/repositories')return new Response(JSON.stringify({total_count:1,items:[{
+      id:8,full_name:'org/download-manager',html_url:'https://github.com/org/download-manager',
+      private:false,fork:false,stargazers_count:40,forks_count:4,
+      description:'Open source download manager',topics:[]
+    }]}));
+    if(url.pathname==='/repos/org/download-manager/readme')return new Response(JSON.stringify({
+      path:'README.md',content:Buffer.from(readmeText,'utf8').toString('base64')
+    }));
+    throw new Error('unexpected GitHub path '+url.pathname);
+  }});
+  await detailApi.request('/api/search',{body:JSON.stringify({query:'download manager',page:1,force:true})});
+  const firstDetail=await detailApi.request('/api/details',{body:JSON.stringify({repo:'org/download-manager'})});
+  const secondDetail=await detailApi.request('/api/details',{body:JSON.stringify({repo:'org/download-manager'})});
+  assert.ok((await firstDetail.json()).item.features.length>0,'README feature bullets should be extracted');
+  assert.ok((await secondDetail.json()).item.features.length>0,'cached README evidence should remain available');
+  assert.equal(readmeRequests.filter(x=>x==='/repos/org/download-manager/readme').length,1,
+    'recent README evidence should not consume another Core API request');
+
+  console.log('PASS: unverified results default-hidden; negative download constraints; subtitle-only intent; multi-query recall; README evidence cache; upstream-first name search.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
