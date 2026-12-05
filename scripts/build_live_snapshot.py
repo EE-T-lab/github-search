@@ -332,7 +332,9 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
 
     round_finished_at = (dt.datetime.now(dt.timezone.utc) if real_clock else now).isoformat(timespec="seconds")
     if all_lanes_succeeded:
-        last_full_success_at = round_finished_at
+        # The latest successful request is the end of the complete round and
+        # cannot be later than the snapshot-generation timestamp.
+        last_full_success_at = last_any_success_at
     state["last_any_success_at"] = last_any_success_at or None
     state["last_full_success_at"] = last_full_success_at
     state["lane_health"] = lane_health
