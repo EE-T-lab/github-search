@@ -19,17 +19,19 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
             lines = output_path.read_text(encoding="utf-8").splitlines()
             return result, dict(line.split("=", 1) for line in lines)
 
-    def test_partial_lane_failure_publishes_valid_update_and_reports_failed_lane(self):
+    def test_partial_lane_failure_never_publishes_and_reports_failed_lane(self):
         report = json.dumps({
             "status": "updated", "snapshot_ready": True,
+            "successful_lanes": ["A_new", "C_mature", "D_niche"],
             "failed_lanes": ["B_active", "bad\\n::error::injected", "B_active", 7],
+            "planned_requests": 4, "completed_requests": 4,
         })
         result, output = self.evaluate(report)
         self.assertEqual(result, {
-            "publish": True, "status": "updated", "failed_lanes": "B_active",
+            "publish": False, "status": "partial", "failed_lanes": "B_active",
         })
         self.assertEqual(output, {
-            "publish": "true", "status": "updated", "failed_lanes": "B_active",
+            "publish": "false", "status": "partial", "failed_lanes": "B_active",
         })
 
     def test_all_route_failure_never_publishes_stale_snapshot(self):
@@ -61,6 +63,20 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
         self.assertTrue(result["publish"])
         self.assertEqual(output["publish"], "true")
 
+    def test_push_incomplete_batch_never_publishes_even_if_all_lanes_appear_successful(self):
+        report = json.dumps({
+            "status": "updated", "snapshot_ready": True,
+            "successful_lanes": ["A_new", "B_active", "C_mature", "D_niche"],
+            "failed_lanes": [], "planned_requests": 8,
+            "requests": [{"lane": lane, "http_status": 200}
+                         for lane in ["A_new", "B_active", "C_mature"]],
+        })
+        result, output = self.evaluate(report, event="push")
+        self.assertFalse(result["publish"])
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(output["publish"], "false")
+        self.assertEqual(output["status"], "partial")
+
     def test_manual_dispatch_can_redeploy_an_unchanged_valid_snapshot(self):
         report = json.dumps({"status": "unchanged", "snapshot_ready": True})
         result, output = self.evaluate(report, event="workflow_dispatch")
@@ -80,7 +96,45 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
         result, output = self.evaluate(report)
         self.assertFalse(result["publish"])
         self.assertEqual(result["status"], "limited")
+        self.assertEqual(output["status"], "limited")
         self.assertEqual(output["failed_lanes"], "C_new")
+
+    def test_complete_unchanged_round_can_publish_freshness_timestamp(self):
+        report = json.dumps({
+            "status": "refreshed", "snapshot_ready": True,
+            "successful_lanes": ["A_new", "B_active", "C_mature", "D_niche"],
+            "failed_lanes": [], "planned_requests": 4,
+            "requests": [{"lane": lane, "http_status": 200}
+                         for lane in ["A_new", "B_active", "C_mature", "D_niche"]],
+        })
+        result, output = self.evaluate(report)
+        self.assertTrue(result["publish"])
+        self.assertEqual(result["status"], "refreshed")
+        self.assertEqual(output["publish"], "true")
+
+    def test_incomplete_successful_lanes_are_rejected_even_without_failed_lane_report(self):
+        report = json.dumps({
+            "status": "updated", "snapshot_ready": True,
+            "successful_lanes": ["A_new", "B_active"],
+            "failed_lanes": [], "planned_requests": 2, "completed_requests": 2,
+            "requests": [{"lane": "A_new", "http_status": 200}, {"lane": "B_active", "http_status": 200}],
+        })
+        result, output = self.evaluate(report)
+        self.assertFalse(result["publish"])
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(result["failed_lanes"], "C_mature,D_niche")
+        self.assertEqual(output["status"], "partial")
+
+    def test_unattempted_slots_block_publication_even_if_all_lanes_have_some_success(self):
+        report = json.dumps({
+            "status": "updated", "snapshot_ready": True,
+            "successful_lanes": ["A_new", "B_active", "C_mature", "D_niche"],
+            "failed_lanes": ["A_new"], "planned_requests": 8, "completed_requests": 4,
+            "requests": [{"lane": lane, "http_status": 200} for lane in ["A_new", "B_active", "C_mature", "D_niche"]],
+        })
+        result, _ = self.evaluate(report)
+        self.assertFalse(result["publish"])
+        self.assertEqual(result["status"], "partial")
 
     def test_refresh_workflow_commits_snapshot_only_after_successful_build(self):
         workflow_text = (ROOT / ".github" / "workflows" / "refresh.yml").read_text(encoding="utf-8")
@@ -98,7 +152,7 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
         workflow_text = (ROOT / ".github" / "workflows" / "refresh.yml").read_text(encoding="utf-8")
         self.assertIn("Commit cursor and cooldown state without snapshot", workflow_text)
         self.assertIn(
-            "steps.collect.outputs.status == 'unchanged' || steps.collect.outputs.status == 'limited' || steps.collect.outputs.status == 'cooldown'",
+            "steps.collect.outputs.status == 'unchanged' || steps.collect.outputs.status == 'limited' || steps.collect.outputs.status == 'cooldown' || steps.collect.outputs.status == 'partial' || steps.collect.outputs.status == 'refreshed'",
             workflow_text,
         )
         cursor_step = workflow_text.split("Commit cursor and cooldown state without snapshot", 1)[1].split(
@@ -110,13 +164,12 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
     def test_partial_lane_failures_fail_health_after_preserving_successful_routes(self):
         workflow_text = (ROOT / ".github" / "workflows" / "refresh.yml").read_text(encoding="utf-8")
         self.assertIn(
-            'echo "::error::Some collection routes failed: $FAILED_LANES. Successful routes were retained and deployed; failed routes will retry."',
+            'echo "::error::The collection batch was incomplete. The previous published snapshot was retained; incomplete lanes will retry."',
             workflow_text,
         )
         health_step = workflow_text.split("Surface collection health", 1)[1]
-        self.assertIn('if [ -n "$FAILED_LANES" ]; then', health_step)
-        self.assertIn('echo "::error::Some collection routes failed:', health_step)
-        partial_health = health_step.split('if [ -n "$FAILED_LANES" ]; then', 1)[1].split('fi', 1)[0]
+        self.assertIn("partial)", health_step)
+        partial_health = health_step.split("partial)", 1)[1].split(";;", 1)[0]
         self.assertIn("exit 1", partial_health)
 
     def test_failed_or_unvalidated_collection_never_uses_old_broad_commit_condition(self):
