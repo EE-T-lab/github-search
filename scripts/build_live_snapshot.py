@@ -18,7 +18,9 @@ import snapshot_planner
 
 ROOT = Path(__file__).resolve().parents[1]
 API = "https://api.github.com"
-SCHEMA = "discovery_radar.live_snapshot.v3"
+SCHEMA = "discovery_radar.live_snapshot.v4"
+LEGACY_SCHEMAS = {"discovery_radar.live_snapshot.v3"}
+LANES = ("A_new", "B_active", "C_mature", "D_niche")
 REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 HEADERS = ("date", "x-github-request-id", "x-ratelimit-resource", "x-ratelimit-limit",
            "x-ratelimit-remaining", "x-ratelimit-used", "x-ratelimit-reset", "retry-after")
@@ -134,31 +136,86 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
                        collector="github_actions", request=request_search, now=None, blocked=()):
     real_clock = now is None
     now = now or dt.datetime.now(dt.timezone.utc)
-    stamp = now.isoformat(timespec="seconds")
+    round_started_at = now.isoformat(timespec="seconds")
     snapshot = read_json(snapshot_path)
     state = read_json(state_path)
-    report = {"collected_at": stamp, "collector": collector, "source": API, "requests": [],
-              "status": "unchanged", "count": snapshot.get("count", 0), "new_count": 0}
-    prior = snapshot.get("items", []) if (snapshot.get("schema_version") == SCHEMA and
-             snapshot.get("api_source") == API and snapshot.get("collector") == collector) else []
-    items = {row["github_id"]: row for row in prior}
+    old_publication = snapshot.get("publication") if isinstance(snapshot.get("publication"), dict) else {}
+    last_any_success_at = (old_publication.get("last_any_success_at")
+                           or snapshot.get("last_success_at") or "")
+    # A v3 last_success_at may represent only one successful lane. Never promote
+    # it to a full-round timestamp during migration.
+    last_full_success_at = (state.get("last_full_success_at")
+                            or old_publication.get("last_full_success_at") or None)
+    prior_schema = snapshot.get("schema_version")
+    prior = snapshot.get("items", []) if (prior_schema in ({SCHEMA} | LEGACY_SCHEMAS)
+             and snapshot.get("api_source") == API and snapshot.get("collector") == collector) else []
+    items = {row["github_id"]: row for row in prior if isinstance(row, dict)
+             and type(row.get("github_id")) is int and isinstance(row.get("repo"), str)}
     block = {str(repo).casefold() for repo in blocked}
-    permitted_prior = {key: value for key, value in items.items() if value["repo"].casefold() not in block}
+    permitted_prior = {key: value for key, value in items.items()
+                       if value["repo"].casefold() not in block}
     removed = len(items) - len(permitted_prior)
     items = permitted_prior
     old_ids = set(items)
-    slots = []
-    cooling = int(state.get("hold_until", 0)) > now.timestamp()
-    if cooling:
-        report.update(status="cooldown", hold_until=state["hold_until"])
-    elif budget > 0:
-        slots, _ = snapshot_planner.select_batch_slots(json.loads(json.dumps(state)), min(budget, 8), now.date())
+
+    lane_health = state.get("lane_health")
+    if not isinstance(lane_health, dict):
+        lane_health = snapshot.get("lane_health") if isinstance(snapshot.get("lane_health"), dict) else {}
+    lane_health = json.loads(json.dumps(lane_health))
+    for lane in LANES:
+        current = lane_health.get(lane)
+        if not isinstance(current, dict):
+            current = {}
+        failures = current.get("consecutive_failures", 0)
+        lane_health[lane] = {
+            "status": current.get("status") if current.get("status") in
+                      {"healthy", "degraded", "failed", "unknown", "cooldown"} else "unknown",
+            "last_success_at": current.get("last_success_at"),
+            "last_attempt_at": current.get("last_attempt_at"),
+            "last_failure_at": current.get("last_failure_at"),
+            "consecutive_failures": failures if type(failures) is int and failures >= 0 else 0,
+            "last_error_code": current.get("last_error_code")
+                               if current.get("last_error_code") in
+                               {"rate_limit", "http_4xx", "http_5xx", "network_error",
+                                "incomplete_results", "invalid_response"} else None,
+        }
+
+    report = {
+        "collected_at": round_started_at, "collector": collector, "source": API,
+        "requests": [], "status": "unchanged", "count": snapshot.get("count", len(items)),
+        "new_count": 0, "any_success": False,
+    }
     pages = state.setdefault("pages", {})
     cursors = state.setdefault("lane_cursors", {})
-    successful_lanes = set()
-    failed_lanes = set()
+    cooling = int(state.get("hold_until", 0)) > now.timestamp()
+    slots = []
+    if not cooling and budget > 0:
+        slots, _ = snapshot_planner.select_batch_slots(
+            json.loads(json.dumps(state)), min(budget, 8), now.date())
+        # select_batch_slots mutates a copy; persist the selected cursor state.
+        _, selected_state = snapshot_planner.select_batch_slots(
+            json.loads(json.dumps(state)), min(budget, 8), now.date())
+        state = selected_state
+        pages = state.setdefault("pages", {})
+        cursors = state.setdefault("lane_cursors", {})
+    if cooling:
+        report["hold_until"] = state["hold_until"]
+
+    planned_by_lane = {lane: 0 for lane in LANES}
+    attempted_by_lane = {lane: 0 for lane in LANES}
+    success_by_lane = {lane: 0 for lane in LANES}
+    failure_by_lane = {lane: 0 for lane in LANES}
+    unattempted_by_lane = {lane: 0 for lane in LANES}
+    last_attempt_by_lane = {}
+    last_success_by_lane = {}
+    last_failure_by_lane = {}
+    error_by_lane = {}
+    failed_positions = {}
+    for slot in slots:
+        planned_by_lane[slot["lane"]] += 1
+
     observed_count = 0
-    last_success = snapshot.get("last_success_at", "")
+    any_success = False
     for slot in slots:
         code, data, headers = request(slot, token)
         observed = dt.datetime.now(dt.timezone.utc) if real_clock else now
@@ -170,9 +227,16 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
             except (ValueError, TypeError, OverflowError):
                 pass
         wait_until = rate_delay(headers, checked_at, code)
+        lane = slot["lane"]
+        attempted_by_lane[lane] += 1
+        last_attempt_by_lane[lane] = observed_stamp
         row = {**slot, "http_status": code, "headers": headers}
         report["requests"].append(row)
-        if code == 200 and isinstance(data, dict) and isinstance(data.get("items"), list):
+
+        valid_response = code == 200 and isinstance(data, dict) and isinstance(data.get("items"), list)
+        incomplete = bool(data.get("incomplete_results")) if valid_response else False
+        success = valid_response and not incomplete
+        if success:
             collected = {}
             for meta in data["items"]:
                 repo_id = meta.get("id") if isinstance(meta, dict) else None
@@ -182,62 +246,190 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
                     collected[repo["github_id"]] = repo
             items.update(collected)
             observed_count += len(collected)
-            if collected:
-                last_success = observed_stamp
+            success_by_lane[lane] += 1
+            last_success_by_lane[lane] = observed_stamp
+            last_any_success_at = observed_stamp
             row["returned"] = len(data["items"])
             row["valid"] = len(collected)
-            row["incomplete"] = bool(data.get("incomplete_results"))
-            if not row["incomplete"] and slot["lane"] not in failed_lanes:
-                snapshot_planner.advance_page_cursor(state, slot["page_key"], slot["page"],
-                                                     len(data["items"]), data.get("total_count") or 0)
-                successful_lanes.add(slot["lane"])
-                cursors[slot["lane"]] = max(0, int(slot["lane_position"]) + 1)
-            elif row["incomplete"]:
-                failed_lanes.add(slot["lane"])
+            row["incomplete"] = False
+            snapshot_planner.advance_page_cursor(state, slot["page_key"], slot["page"],
+                                                 len(data["items"]), data.get("total_count") or 0)
         else:
-            failed_lanes.add(slot["lane"])
+            failure_by_lane[lane] += 1
+            failed_positions[lane] = min(int(slot["lane_position"]),
+                                         failed_positions.get(lane, int(slot["lane_position"])))
+            if incomplete:
+                error_code = "incomplete_results"
+            elif code == 0:
+                error_code = "network_error"
+            elif code in (403, 429):
+                error_code = "rate_limit"
+            elif 500 <= code <= 599:
+                error_code = "http_5xx"
+            elif 400 <= code <= 499:
+                error_code = "http_4xx"
+            else:
+                error_code = "invalid_response"
+            error_by_lane[lane] = error_code
+            last_failure_by_lane[lane] = observed_stamp
+            row["returned"] = len(data.get("items", [])) if valid_response else 0
+            row["valid"] = 0
+            row["incomplete"] = incomplete
+            row["error_code"] = error_code
+
         if wait_until:
             state["hold_until"] = wait_until
             report["hold_until"] = wait_until
             break
 
-    if successful_lanes:
-        state["round_index"] = int(state.get("round_index", 0)) + len(report["requests"])
-        # Keep bounded insertion-order checkpoints. Date-scoped queries retain separate cursors.
-        for slot in slots:
-            key = slot["page_key"]
-            if key in pages:
-                pages[key] = pages.pop(key)
-        state["pages"] = dict(list(pages.items())[-500:])
+    completed_requests = len(report["requests"])
+    for slot in slots[completed_requests:]:
+        lane = slot["lane"]
+        unattempted_by_lane[lane] += 1
+        failed_positions[lane] = min(int(slot["lane_position"]),
+                                     failed_positions.get(lane, int(slot["lane_position"])))
+
+    # The planner advances optimistically. Roll back the first failed or
+    # unattempted query in each lane so it is retried on the next round.
+    for lane, position in failed_positions.items():
+        cursors[lane] = position
+
+    successful_lanes = sorted(
+        lane for lane in LANES
+        if planned_by_lane[lane] > 0 and success_by_lane[lane] == planned_by_lane[lane]
+    )
+    failed_lanes = sorted(lane for lane in LANES if failure_by_lane[lane] > 0)
+    degraded_lanes = sorted(
+        lane for lane in LANES
+        if success_by_lane[lane] > 0 and success_by_lane[lane] < planned_by_lane[lane]
+    )
+    unattempted_lanes = sorted(lane for lane in LANES if unattempted_by_lane[lane] > 0)
+    all_lanes_succeeded = (
+        all(planned_by_lane[lane] > 0 for lane in LANES)
+        and all(success_by_lane[lane] == planned_by_lane[lane] for lane in LANES)
+        and not failed_lanes and not unattempted_lanes
+    )
+    any_success = sum(success_by_lane.values()) > 0
+    report["any_success"] = any_success
+
+    for lane in LANES:
+        health = lane_health[lane]
+        if attempted_by_lane[lane] == 0:
+            continue
+        health["last_attempt_at"] = last_attempt_by_lane[lane]
+        if failure_by_lane[lane] > 0:
+            health["last_failure_at"] = last_failure_by_lane[lane]
+            health["consecutive_failures"] += 1
+            health["last_error_code"] = error_by_lane[lane]
+            if error_by_lane[lane] == "rate_limit" and "hold_until" in report:
+                health["status"] = "cooldown"
+            else:
+                health["status"] = "degraded" if success_by_lane[lane] else "failed"
+        elif success_by_lane[lane] == planned_by_lane[lane] and planned_by_lane[lane] > 0:
+            health["last_success_at"] = last_success_by_lane[lane]
+            health["consecutive_failures"] = 0
+            health["last_error_code"] = None
+            health["status"] = "healthy"
+        elif success_by_lane[lane] > 0:
+            health["last_success_at"] = last_success_by_lane[lane]
+            health["status"] = "degraded"
+
+    if all_lanes_succeeded:
+        last_full_success_at = round_started_at
+    state["last_any_success_at"] = last_any_success_at or None
+    state["last_full_success_at"] = last_full_success_at
+    state["lane_health"] = lane_health
+
     if slots and "hold_until" not in report:
         state.pop("hold_until", None)
 
-    if observed_count or removed:
+    if any_success:
+        round_status = "complete" if all_lanes_succeeded else "partial"
+        if all_lanes_succeeded:
+            status = "updated" if observed_count else ("moderated" if removed else "refreshed")
+        else:
+            status = "partial"
+    elif "hold_until" in report or cooling:
+        round_status = "limited" if completed_requests else "cooldown"
+        status = round_status
+    elif failed_lanes:
+        round_status = "failed"
+        status = "failed"
+    elif removed:
+        round_status = "moderated"
+        status = "moderated"
+    else:
+        round_status = "unchanged"
+        status = "unchanged"
+
+    if removed and not any_success and status in {"failed", "limited", "cooldown"}:
+        # Takedown moderation may be published even when collection is unavailable.
+        status = "moderated"
+
+    round_finished_at = (dt.datetime.now(dt.timezone.utc) if real_clock else now).isoformat(timespec="seconds")
+    snapshot_written = bool(slots or cooling or removed)
+    if snapshot_written:
         unique_by_name = {}
-        for row in sorted(items.values(), key=lambda row: (row["observed_at"], row["first_seen_at"]), reverse=True):
+        for row in sorted(items.values(),
+                          key=lambda row: (row.get("observed_at", ""), row.get("first_seen_at", "")),
+                          reverse=True):
             unique_by_name.setdefault(row["repo"].casefold(), row)
-        retained = sorted(unique_by_name.values(), key=lambda row: (row["first_seen_at"], row["repo"]), reverse=True)[:2500]
-        revision = hashlib.sha256(json.dumps(retained, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:20]
-        updated = {"schema_version": SCHEMA, "collector": collector, "api_source": API,
-                   "revision": revision, "last_success_at": last_success,
-                   "count": len(retained), "items": retained}
+        retained = sorted(unique_by_name.values(),
+                          key=lambda row: (row.get("first_seen_at", ""), row["repo"]),
+                          reverse=True)[:2500]
+        publication = {
+            "status": round_status,
+            "snapshot_generated_at": round_finished_at,
+            "round_started_at": round_started_at,
+            "round_finished_at": round_finished_at,
+            "last_any_success_at": last_any_success_at or None,
+            "last_full_success_at": last_full_success_at,
+            "successful_lanes": successful_lanes,
+            "failed_lanes": failed_lanes,
+            "degraded_lanes": degraded_lanes,
+            "unattempted_lanes": unattempted_lanes,
+            "all_lanes_succeeded": all_lanes_succeeded,
+            "planned_requests": len(slots),
+            "completed_requests": completed_requests,
+            "removed_by_takedowns": removed,
+        }
+        revision_payload = {"items": retained, "publication": publication, "lane_health": lane_health}
+        revision = hashlib.sha256(json.dumps(
+            revision_payload, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:20]
+        updated = {
+            "schema_version": SCHEMA, "collector": collector, "api_source": API,
+            "revision": revision, "last_success_at": last_any_success_at or "",
+            "count": len(retained), "items": retained,
+            "publication": publication, "lane_health": lane_health,
+        }
         if removed and not retained:
             updated["emptied_by_takedowns"] = True
         write_changed(snapshot_path, updated)
-        report.update(status="updated" if observed_count else "moderated", count=len(retained), revision=revision,
-                      new_count=len(set(items) - old_ids), observed_count=observed_count)
         snapshot = updated
-    elif slots and not successful_lanes:
-        report["status"] = "limited" if "hold_until" in report else "failed"
-    if slots and (state or state_path.exists()):
-        write_changed(state_path, state)
-    report["successful_lanes"] = sorted(successful_lanes)
-    report["failed_lanes"] = sorted(failed_lanes)
-    report["removed_by_takedowns"] = removed
-    report["snapshot_ready"] = bool(snapshot.get("last_success_at") and
-                                    (snapshot.get("count") or snapshot.get("emptied_by_takedowns") is True))
-    return report
+        report.update(count=len(retained), revision=revision,
+                      new_count=len(set(items) - old_ids), observed_count=observed_count)
+    else:
+        report.update(count=len(items), new_count=0, observed_count=0)
 
+    if slots or cooling or removed or state_path.exists():
+        write_changed(state_path, state)
+
+    report.update(
+        status=status,
+        successful_lanes=successful_lanes,
+        failed_lanes=failed_lanes,
+        degraded_lanes=degraded_lanes,
+        unattempted_lanes=unattempted_lanes,
+        all_lanes_succeeded=all_lanes_succeeded,
+        planned_requests=len(slots),
+        completed_requests=completed_requests,
+        removed_by_takedowns=removed,
+        snapshot_written=snapshot_written,
+        last_any_success_at=last_any_success_at or None,
+        last_full_success_at=last_full_success_at,
+        snapshot_ready=bool(snapshot.get("count") or snapshot.get("emptied_by_takedowns") is True),
+    )
+    return report
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
