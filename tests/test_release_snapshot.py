@@ -163,7 +163,7 @@ class SnapshotTests(unittest.TestCase):
             saved = json.loads(snapshot.read_text(encoding="utf-8"))
             self.assertEqual(saved["last_success_at"], later.isoformat())
             self.assertEqual(saved["publication"]["last_full_success_at"], when.isoformat())
-            self.assertEqual(saved["lane_health"]["B_active"]["status"], "degraded")
+            self.assertEqual(saved["lane_health"]["B_active"]["status"], "cooldown")
 
     def test_failed_lane_cursor_keeps_first_failed_query_across_wraparound(self):
         with working_directory() as directory:
