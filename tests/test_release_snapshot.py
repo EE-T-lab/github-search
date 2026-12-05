@@ -104,7 +104,7 @@ class SnapshotTests(unittest.TestCase):
         with working_directory() as directory:
             snapshot, cursor = directory / "snapshot.json", directory / "state.json"
             now = dt.datetime(2026, 11, 30, tzinfo=dt.timezone.utc)
-            collector.run_snapshot_round(snapshot, cursor, budget=1, now=now,
+            collector.run_snapshot_round(snapshot, cursor, budget=8, now=now,
                                          request=lambda *_: (200, {"items": [repo(1)], "total_count": 1}, {}))
             later = now + dt.timedelta(minutes=10)
             collector.run_snapshot_round(snapshot, cursor, now=later,
