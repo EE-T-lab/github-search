@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 VALID_STATUSES = {
-    "updated", "moderated", "unchanged", "limited", "cooldown",
+    "updated", "moderated", "unchanged", "refreshed", "limited", "cooldown",
     "partial", "failed", "invalid_or_unwritten", "collector_error",
 }
 LANE_NAME = re.compile(r"^[A-Za-z0-9_-]{1,48}$")
