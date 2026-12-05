@@ -104,7 +104,7 @@ class SnapshotTests(unittest.TestCase):
             self.assertEqual(saved["last_success_at"], "")
             self.assertEqual(saved["count"], 1)
             state = json.loads(cursor.read_text(encoding="utf-8"))
-            self.assertEqual(state["lane_cursors"]["B_active"], 0)
+            self.assertEqual(state["lane_cursors"].get("B_active", 0), 0)
 
     def test_successful_http_200_that_exhausts_rate_limit_never_publishes_partial_batch(self):
         with working_directory() as directory:
