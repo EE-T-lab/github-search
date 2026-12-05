@@ -483,12 +483,6 @@ function rankLive(items,liveIds,query,mode,terms=[],docFor=()=>null,options={},t
   const alternativeTo=plan?.alternativeTo||options.excludeAlternativeTo||'';
   if(alternativeTo)items=items.filter(item=>!isAlternativeTarget(item,alternativeTo));
   let base=bilingualRank(items,query,mode,terms,docFor,options,translated);
-  if(plan?.strictDirectEvidence){
-    const subjectKey=plan.subjectAliases?.[0]||plan.subjectTerm||plan.subject;
-    const intentKey=plan.intentAliases?.[0]||plan.intentTerm||plan.intent;
-    base=base.filter(row=>row.evidence?.some(value=>value.startsWith(subjectKey))&&
-      row.evidence?.some(value=>value.startsWith(intentKey)));
-  }
   const compound=mode==='smart'&&!nameIntent(query,mode)?compoundPlan(query):null;
   if(compound){
     // A compound expansion is a recall aid, not permission to drop the user's topic anchor.
@@ -508,6 +502,12 @@ function rankLive(items,liveIds,query,mode,terms=[],docFor=()=>null,options={},t
   }
   // Tier-5 phrase matches still carry explicit lexical evidence. Keep them below
   // stronger matches; only raw GitHub hits with no ranking evidence stay hidden.
+  if(plan?.strictDirectEvidence){
+    const subjectKey=plan.subjectAliases?.[0]||plan.subjectTerm||plan.subject;
+    const intentKey=plan.intentAliases?.[0]||plan.intentTerm||plan.intent;
+    base=base.filter(row=>row.evidence?.some(value=>value.startsWith(subjectKey))&&
+      row.evidence?.some(value=>value.startsWith(intentKey)));
+  }
   const weakBase=base.filter(r=>r.tier===5);
   base=base.filter(r=>r.tier<5);
   if(!liveIds.size&&!compound)return [...base,...weakBase];
