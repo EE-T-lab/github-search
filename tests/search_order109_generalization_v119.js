@@ -21,6 +21,8 @@ const cases=[
  ['no-code-local-knowledge-base','本地知识库工具，不需要编程'],
  ['no-code-local-knowledge-base','Windows 离线知识库，无代码配置'],
  ['no-code-local-knowledge-base','我想找一个本地知识库，不用写代码就能导入文档'],
+ ['no-code-local-knowledge-base','本地知识库，不需要自己写代码即可导入 PDF 和 Word'],
+ ['no-code-local-knowledge-base','Windows 本地知识库，免编程，支持文档导入'],
  ['offline-speech-transcription','离线把会议录音转成文字'],
  ['offline-speech-transcription','本机语音识别并转写成文本'],
  ['pdf-table-to-excel','把 PDF 里的表格数据提取到 Excel'],
@@ -83,6 +85,10 @@ for(const query of negatives){
  const plan=S.discoveryPlan(query);
  assert.equal(plan,null,query+' must not be promoted to an unrelated task bridge');
 }
+
+const noCodePlan=S.discoveryPlan('我想找一个本地知识库，不用写代码就能导入文档');
+assert.equal(noCodePlan.requiredEvidenceGroups.length,1);
+assert.ok(noCodePlan.requiredEvidenceGroups[0].aliases.includes('no-code'));
 
 // Preserve exact-name navigation and explicit user constraints.
 assert.equal(S.nameIntent('owner/repository','smart'),true);
