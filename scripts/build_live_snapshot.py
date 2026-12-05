@@ -231,6 +231,8 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
         report["status"] = "limited" if "hold_until" in report else "failed"
     if slots and (state or state_path.exists()):
         write_changed(state_path, state)
+    report["successful_lanes"] = sorted(successful_lanes)
+    report["failed_lanes"] = sorted(failed_lanes)
     report["removed_by_takedowns"] = removed
     report["snapshot_ready"] = bool(snapshot.get("last_success_at") and
                                     (snapshot.get("count") or snapshot.get("emptied_by_takedowns") is True))
