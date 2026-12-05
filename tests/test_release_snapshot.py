@@ -64,6 +64,7 @@ class SnapshotTests(unittest.TestCase):
             latest = when + dt.timedelta(minutes=15)
             report = collector.run_snapshot_round(snapshot, cursor, now=latest, request=lambda *_: (503, {}, {}))
             self.assertEqual(report["status"], "failed")
+            self.assertIn("A_new", report["failed_lanes"])
             self.assertEqual(snapshot.read_bytes(), old)
             report = collector.run_snapshot_round(snapshot, cursor, now=latest,
                                                   request=lambda *_: (200, {"items": [], "total_count": 0}, {}))
@@ -73,10 +74,28 @@ class SnapshotTests(unittest.TestCase):
                                                   request=lambda *_: (429, {}, {"retry-after": "900"}))
             self.assertEqual(len(report["requests"]), 1)
             self.assertEqual(report["hold_until"], int(latest.timestamp())+900)
+            self.assertIn("A_new", report["failed_lanes"])
             later = collector.run_snapshot_round(snapshot, cursor, now=latest+dt.timedelta(seconds=10),
                                                  request=lambda *_: self.fail("called during cooldown"))
             self.assertEqual(later["status"], "cooldown")
             self.assertEqual(snapshot.read_bytes(), old)
+
+    def test_partial_lane_failure_is_reported_without_discarding_successful_data(self):
+        with working_directory() as directory:
+            snapshot, cursor = (Path(directory) / name for name in ("snapshot.json", "cursor.json"))
+            when = dt.datetime(2026, 11, 30, tzinfo=dt.timezone.utc)
+
+            def mock(slot, token):
+                if slot["lane"] == "A_new":
+                    return 200, {"items": [repo(2)], "total_count": 1, "incomplete_results": False}, {}
+                return 503, {}, {}
+
+            report = collector.run_snapshot_round(snapshot, cursor, now=when, request=mock, budget=2)
+            self.assertEqual(report["status"], "updated")
+            self.assertEqual(report["successful_lanes"], ["A_new"])
+            self.assertEqual(report["failed_lanes"], ["B_active"])
+            saved = json.loads(snapshot.read_text(encoding="utf-8"))
+            self.assertEqual(site.validate_snapshot(saved, True), 1)
 
     def test_takedown_during_cooldown_can_publish_an_empty_snapshot(self):
         with working_directory() as directory:
