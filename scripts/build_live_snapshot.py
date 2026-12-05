@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 API = "https://api.github.com"
 SCHEMA = "discovery_radar.live_snapshot.v3"
 REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+EXPECTED_LANES = {"A_new", "B_active", "C_mature", "D_niche"}
 HEADERS = ("date", "x-github-request-id", "x-ratelimit-resource", "x-ratelimit-limit",
            "x-ratelimit-remaining", "x-ratelimit-used", "x-ratelimit-reset", "retry-after")
 
@@ -199,19 +200,17 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
             report["hold_until"] = wait_until
             break
 
-    # A failed slot must remain the next slot for its lane; the planner advances
-    # lane cursors optimistically when selecting a batch.
-    for lane in failed_lanes:
-        failed_positions = [int(slot["lane_position"]) for slot in slots if slot["lane"] == lane
-                            and any(request_row.get("lane") == lane
-                                    and request_row.get("query_id") == slot["query_id"]
-                                    and request_row.get("page") == slot["page"]
-                                    and (request_row.get("http_status") != 200 or request_row.get("incomplete") is True)
-                                    for request_row in report["requests"])]
-        if failed_positions:
-            cursors[lane] = min(failed_positions)
+    # Every planned slot must be attempted, and all four lanes must have a
+    # successful response. A 200 response that exhausts the rate limit can still
+    # stop the batch, so unattempted slots are incomplete too.
+    attempted_count = len(report["requests"])
+    for slot in slots[attempted_count:]:
+        failed_lanes.add(slot["lane"])
+    if slots:
+        failed_lanes.update(EXPECTED_LANES - successful_lanes)
 
-    full_round = not failed_lanes and len(successful_lanes) == 4
+    full_round = (bool(slots) and len(report["requests"]) == len(slots)
+                  and not failed_lanes and successful_lanes == EXPECTED_LANES)
     if full_round:
         last_success = stamp
         state["last_full_success_at"] = stamp
@@ -245,7 +244,8 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
         write_changed(snapshot_path, updated)
         report.update(status=("partial" if failed_lanes else
                                "updated" if observed_count else
-                               "moderated" if removed else "unchanged"),
+                               "moderated" if removed else
+                               "refreshed" if full_round else "unchanged"),
                       count=len(retained), revision=revision,
                       new_count=len(set(items) - old_ids), observed_count=observed_count)
         snapshot = updated
@@ -257,6 +257,8 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
         write_changed(state_path, state)
     report["successful_lanes"] = sorted(successful_lanes)
     report["failed_lanes"] = sorted(failed_lanes)
+    report["planned_requests"] = len(slots)
+    report["completed_requests"] = len(report["requests"])
     report["removed_by_takedowns"] = removed
     report["snapshot_ready"] = bool(snapshot.get("last_success_at") and
                                     (snapshot.get("count") or snapshot.get("emptied_by_takedowns") is True))
