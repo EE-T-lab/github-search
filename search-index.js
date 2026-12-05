@@ -394,8 +394,8 @@ function discoveryPlan(query,translated=''){
  // Keep the classical three-body physics problem separate from the Three Body franchise.
  if((/三体问题/.test(raw)||(/三体/.test(raw)&&/(?:模拟|仿真|轨道|引力|物理|simulation|orbit|gravity)/i.test(raw)))&&!/(?:二创|二次创作|同人|粉丝创作|fanfiction|fan art|fan-made)/i.test(raw))return null;
  const constraints=extractConstraints(raw);
- const videoDownloaderIntent=/(?:视频下载(?:器|工具|管理器)?|下载视频|(?:youtube|bilibili|b站|哔哩哔哩|抖音).{0,12}下载|下载.{0,12}(?:youtube|bilibili|b站|哔哩哔哩|抖音)|\\b(?:video|youtube|bilibili)\\s+(?:download(?:er| manager)?|downloader)\\b|\\b(?:youtube|bilibili)\\s+video\\s+download(?:er| manager)?\\b)/i.test(raw);
- const torrentClientIntent=/(?:\\b(?:bt|bittorrent|torrent)\\s*(?:client|downloader|download manager)\\b|\\bmagnet(?:\\s+link)?\\s+(?:client|downloader|download manager)\\b|(?:bt|bittorrent|torrent).{0,8}(?:客户端|下载器|下载管理器|下载管理)|(?:种子|磁力链接).{0,8}(?:客户端|下载器|下载管理器|下载管理|工具))/i.test(raw);
+ const videoDownloaderIntent=/(?:视频下载(?:器|工具|管理器)?|下载视频|(?:youtube|bilibili|b站|哔哩哔哩|抖音).{0,12}下载|下载.{0,12}(?:youtube|bilibili|b站|哔哩哔哩|抖音)|\b(?:video|youtube|bilibili)\s+(?:download(?:er| manager)?|downloader)\b|\b(?:youtube|bilibili)\s+video\s+download(?:er| manager)?\b)/i.test(raw);
+ const torrentClientIntent=/(?:\b(?:bt|bittorrent|torrent)\s*(?:client|downloader|download manager)\b|\bmagnet(?:\s+link)?\s+(?:client|downloader|download manager)\b|(?:bt|bittorrent|torrent).{0,8}(?:客户端|下载器|下载管理器|下载管理)|(?:种子|磁力链接).{0,8}(?:客户端|下载器|下载管理器|下载管理|工具))/i.test(raw);
  // Keep these distinct from general download management; otherwise the generic
  // "视频" creation marker could turn them into an unrelated custom-topic plan.
  if(videoDownloaderIntent||torrentClientIntent)return null;
