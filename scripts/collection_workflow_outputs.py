@@ -8,13 +8,13 @@ from pathlib import Path
 
 VALID_STATUSES = {
     "updated", "moderated", "unchanged", "limited", "cooldown",
-    "failed", "invalid_or_unwritten", "collector_error",
+    "partial", "failed", "invalid_or_unwritten", "collector_error",
 }
 LANE_NAME = re.compile(r"^[A-Za-z0-9_-]{1,48}$")
 
 
 def derive_outputs(report, event_name, collector_exit):
-    """Return publish/status/failed_lanes from an untrusted report payload."""
+    """Return safe publication and health outputs from the collector report."""
     if not isinstance(report, dict):
         report = {}
 
@@ -30,19 +30,31 @@ def derive_outputs(report, event_name, collector_exit):
         if isinstance(lane, str) and LANE_NAME.fullmatch(lane)
     })
 
-    if collector_exit != 0 and status not in {"failed", "invalid_or_unwritten"}:
+    if collector_exit != 0:
         status = "collector_error"
 
     snapshot_ready = report.get("snapshot_ready") is True
-    changed = status in {"updated", "moderated"}
-    publish = collector_exit == 0 and snapshot_ready and (changed or event_name in {"push", "workflow_dispatch"})
+    snapshot_written = report.get("snapshot_written") is True
+    any_success = report.get("any_success") is True
+    if status == "partial" and not any_success:
+        status = "invalid_or_unwritten"
+
+    # Partial, failed and rate-limited rounds may publish the v4 status
+    # envelope while retaining all previously collected repository records.
+    # The envelope carries last-any / last-full timestamps and lane health,
+    # so a status-only deployment is not presented as fresh repository data.
+    redeploy_event = event_name in {"push", "workflow_dispatch"}
+    publish = (
+        collector_exit == 0 and snapshot_ready
+        and (snapshot_written or redeploy_event)
+        and status not in {"invalid_or_unwritten", "collector_error"}
+    )
 
     return {
         "publish": publish,
         "status": status,
         "failed_lanes": ",".join(failed_lanes),
     }
-
 
 def write_outputs(report_path, output_path, event_name, collector_exit):
     try:
