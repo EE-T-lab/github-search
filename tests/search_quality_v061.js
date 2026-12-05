@@ -16,14 +16,21 @@ async function main(){
   assert.equal(downloadPlan.id,'download-manager');
   assert.equal(downloadPlan.primaryQuery,'open source download manager');
   assert.equal(S.discoveryPlan('下载管理器支持断点续传')?.id,'download-manager');
-  assert.equal(S.discoveryPlan('视频下载管理器'),null,'视频下载管理器 should remain a distinct unstructured search intent');
-  assert.equal(S.discoveryPlan('YouTube 视频下载器'),null,'YouTube 视频下载器 should remain a distinct unstructured search intent');
-  assert.equal(S.discoveryPlan('BT 下载客户端'),null,'BT 下载客户端 should remain a distinct unstructured search intent');
+  for(const q of ['视频下载管理器','YouTube 视频下载器','video download manager','youtube downloader',
+    'BT 下载客户端','BT下载管理器','torrent download manager','种子下载管理','磁力链接下载器']){
+    assert.equal(S.discoveryPlan(q),null,q+' must not be routed to generic download management');
+  }
   const manager=item('acme/download-manager','download-manager','Open source download manager with a download queue, resume interrupted downloads and multi-connection support.');
   const unrelated=item('acme/weather','weather','Weather forecasts and climate visualization for desktop users.');
   const downloadRank=S.rankLive([manager,unrelated],live([manager,unrelated]),'下载管理','smart',['open source download manager'],doc,{sort:'relevance'});
   assert.ok(downloadRank.some(x=>x.item.id===manager.id&&x.tier<5));
   assert.ok(!downloadRank.some(x=>x.item.id===unrelated.id));
+  const queueOnly=item('acme/queue-only','queue-only','A generic download queue scheduler for media and files.');
+  const strictDownload=S.rankLive([manager,queueOnly],live([manager,queueOnly]),'下载管理器','smart',
+    ['open source download manager'],doc,{sort:'relevance'});
+  assert.ok(strictDownload.some(x=>x.item.id===manager.id));
+  assert.ok(!strictDownload.some(x=>x.item.id===queueOnly.id),
+    'a download queue feature alone must not prove a general download manager');
 
   const hidden=S.rankLive([unrelated],live([unrelated]),'下载管理','smart',[],doc,{sort:'relevance'});
   assert.equal(hidden.length,0,'unverified live API hits must be hidden by default');
@@ -42,11 +49,20 @@ async function main(){
   const matlabPlan=S.discoveryPlan('替代 MATLAB');
   assert.equal(matlabPlan.id,'matlab-alternative');
   assert.equal(matlabPlan.alternativeTo,'MATLAB');
+  for(const q of ['Python 代替 MATLAB','有没有能代替 MATLAB 的软件','类似 MATLAB 的科学计算软件']){
+    assert.equal(S.discoveryPlan(q)?.id,'matlab-alternative',q+' should be recognized as MATLAB alternative intent');
+  }
   const octave=item('gnu-octave/octave','octave','GNU Octave is a MATLAB compatible high-level language for scientific computing and numerical analysis.');
   const matlab=item('mathworks/matlab','matlab','MATLAB is a numerical computing environment.');
   const matlabRank=S.rankLive([octave,matlab],live([octave,matlab]),'替代 MATLAB','smart',['open source MATLAB alternative scientific computing'],doc,{sort:'relevance'});
   assert.ok(matlabRank.some(x=>x.item.id===octave.id),'a documented MATLAB-compatible alternative should remain');
   assert.ok(!matlabRank.some(x=>x.item.id===matlab.id),'the product being replaced must not appear as its own alternative');
+  const genericScientific=item('acme/science-suite','science-suite','Scientific computing environment with numerical analysis, matrix computation and scientific plotting.');
+  const strictMatlab=S.rankLive([octave,genericScientific],live([octave,genericScientific]),
+    'MATLAB 平替','smart',['open source MATLAB alternative scientific computing'],doc,{sort:'relevance'});
+  assert.ok(strictMatlab.some(x=>x.item.id===octave.id));
+  assert.ok(!strictMatlab.some(x=>x.item.id===genericScientific.id),
+    'generic scientific computing evidence alone must not prove MATLAB alternative status');
   const matlabLaneRank=S.rankLive([octave,matlab],live([octave,matlab]),
     'GNU Octave MATLAB compatible scientific computing','smart',[],doc,
     {sort:'relevance',excludeAlternativeTo:'MATLAB'});
@@ -63,6 +79,13 @@ async function main(){
   const videoRank=S.rankLive([video,unrelated],live([video,unrelated]),videoQuery,'smart',['long video highlight clips vertical video subtitles'],doc,{sort:'relevance'});
   assert.ok(videoRank.some(x=>x.item.id===video.id&&x.tier<5));
   assert.ok(!videoRank.some(x=>x.item.id===unrelated.id));
+  const verticalOnly=item('acme/vertical-only','vertical-only','Automatic vertical video reframing and subtitle generation for uploaded clips.');
+  const strictVideo=S.rankLive([video,verticalOnly],live([video,verticalOnly]),videoQuery,'smart',
+    ['long video highlight clips vertical video subtitles'],doc,{sort:'relevance'});
+  assert.ok(strictVideo.some(x=>x.item.id===video.id));
+  assert.ok(!strictVideo.some(x=>x.item.id===verticalOnly.id),
+    'vertical reframing and subtitles alone must not prove long-video highlight extraction');
+  assert.equal(S.discoveryPlan('把播客剪成短视频并加字幕')?.id,'long-video-highlights-vertical');
 
   const official=item('upstream/rnote','rnote','The official Rnote application.',{fork:false,stargazers_count:80});
   const fork=item('someone/rnote','rnote','A fork of Rnote with extra changes.',{fork:true,stargazers_count:50000});
