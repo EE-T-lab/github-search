@@ -86,7 +86,7 @@ It is an entry layer for GitHub search. It does not replace GitHub or bypass its
 
 ## Data and limits
 
-Metadata (name, description, stars, forks, last update, topics) comes from the official GitHub REST API; every card links back to the original repository. The discovery feed reads a snapshot collected by GitHub Actions, scheduled every 15 minutes (cron configured; actual runs depend on GitHub's scheduler records). GitHub scheduling can be delayed, and the page shows the last successful collection time. Live search is sent directly to GitHub from your browser, with anonymous quotas of roughly 10 searches per minute and 60 REST requests per hour per IP; already loaded content remains available after a limit is hit.
+Metadata (name, description, stars, forks, last update, topics) comes from the official GitHub REST API; every card links back to the original repository. The discovery feed reads a snapshot collected by GitHub Actions. The workflow attempts to run every 15 minutes, but GitHub may delay or skip scheduled runs, so a fixed refresh interval is not guaranteed. The page distinguishes the last complete collection time, the last successful collection on any route, and each route's health. Use the on-page status to judge data freshness. Live search is sent directly to GitHub from your browser, with anonymous quotas of roughly 10 searches per minute and 60 REST requests per hour per IP; already loaded content remains available after a limit is hit.
 
 There is no unlimited quota and not every GitHub repository is covered. Recommendations are metadata matches — not a security audit, quality endorsement, or confirmation of a project's licence.
 
