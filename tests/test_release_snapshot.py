@@ -76,7 +76,7 @@ class SnapshotTests(unittest.TestCase):
                                                   request=lambda *_: (429, {}, {"retry-after": "900"}))
             self.assertEqual(len(report["requests"]), 1)
             self.assertEqual(report["hold_until"], int(latest.timestamp())+900)
-            self.assertIn("B_active", report["failed_lanes"])
+            self.assertEqual(report["failed_lanes"], [report["requests"][0]["lane"]])
             later = collector.run_snapshot_round(snapshot, cursor, now=latest+dt.timedelta(seconds=10),
                                                  request=lambda *_: self.fail("called during cooldown"))
             self.assertEqual(later["status"], "cooldown")
