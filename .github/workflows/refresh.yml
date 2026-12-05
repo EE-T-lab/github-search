@@ -59,8 +59,10 @@ jobs:
           if not isinstance(failed, list):
               failed = []
           ready = report.get("snapshot_ready") is True
+          if collector_exit != 0 and status not in {"failed", "invalid_or_unwritten"}:
+              status = "collector_error"
           changed = status in {"updated", "moderated"}
-          publish = ready and (changed or sys.argv[3] == "push")
+          publish = collector_exit == 0 and ready and (changed or sys.argv[3] == "push")
           with open(sys.argv[2], "a", encoding="utf-8") as output:
               output.write(f"publish={str(publish).lower()}\n")
               output.write(f"status={status}\n")
@@ -68,10 +70,11 @@ jobs:
           PY
           exit "$collector_exit"
       - name: Validate and build Pages artifact
+        id: build
         if: steps.collect.outputs.publish == 'true'
         run: python3 tools/build_public_site.py --output _site --require-cloud-data
       - name: Commit changed snapshot and cursor
-        if: always() && steps.collect.outcome != 'skipped'
+        if: always() && steps.collect.outcome != 'skipped' && steps.build.outcome != 'failure'
         run: |
           git add -- data/live_feed_snapshot.json data/snapshot_state.json
           if git diff --cached --quiet; then exit 0; fi
@@ -113,8 +116,8 @@ jobs:
             exit 1
           fi
           case "$COLLECT_STATUS" in
-            failed|invalid_or_unwritten)
-              echo "::error::GitHub collection failed. The last valid snapshot was retained and not deployed."
+            failed|invalid_or_unwritten|collector_error)
+              echo "::error::GitHub collection failed or exited unexpectedly. The last valid snapshot was retained and not deployed."
               exit 1
               ;;
             limited|cooldown)
