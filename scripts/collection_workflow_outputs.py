@@ -8,7 +8,7 @@ from pathlib import Path
 
 VALID_STATUSES = {
     "updated", "moderated", "unchanged", "limited", "cooldown",
-    "failed", "invalid_or_unwritten", "collector_error",
+    "partial", "failed", "invalid_or_unwritten", "collector_error",
 }
 LANE_NAME = re.compile(r"^[A-Za-z0-9_-]{1,48}$")
 
@@ -33,9 +33,14 @@ def derive_outputs(report, event_name, collector_exit):
     if collector_exit != 0 and status not in {"failed", "invalid_or_unwritten"}:
         status = "collector_error"
 
+    # Any failed lane makes this a partial round. Keep the previous published
+    # snapshot intact and persist only retry-safe collection state.
+    if failed_lanes and status not in {"failed", "invalid_or_unwritten", "collector_error"}:
+        status = "partial"
     snapshot_ready = report.get("snapshot_ready") is True
     changed = status in {"updated", "moderated"}
-    publish = collector_exit == 0 and snapshot_ready and (changed or event_name in {"push", "workflow_dispatch"})
+    publish = (collector_exit == 0 and not failed_lanes and status != "partial"
+               and snapshot_ready and (changed or event_name in {"push", "workflow_dispatch"}))
 
     return {
         "publish": publish,
