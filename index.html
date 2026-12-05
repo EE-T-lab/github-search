@@ -48,7 +48,7 @@
       <section class="search-panel" aria-label="搜索">
         <div class="search-heading">
           <div><span class="section-kicker">FIND SOMETHING USEFUL</span><h2>按需求搜索项目</h2></div>
-          <span class="api-status" id="apiStatus"><span class="status-dot"></span> 正在读取项目库</span>
+          <span class="api-status" id="apiStatus" aria-live="polite"><span class="status-dot"></span> 正在读取项目库</span>
         </div>
         <form id="searchForm" class="search-form">
           <label class="sr-only" for="searchInput">搜索项目</label>
@@ -73,6 +73,7 @@
         <div id="termChoices" class="term-choices"></div>
         <div id="searchIntentSummary" class="search-intent-summary" hidden aria-live="polite"></div>
         <div class="search-note">智能搜索直接查询 GitHub。中文关键词有英文扩展时，会同时提交英文检索词。名称搜索按仓库名查找。</div>
+        <div id="snapshotStatePanel" class="snapshot-state-panel" hidden aria-live="polite"></div>
       </section>
 
       <section class="discovery-layout">
