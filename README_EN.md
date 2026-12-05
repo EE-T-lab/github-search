@@ -109,7 +109,7 @@ No account and no analytics. Bookmarks, history, hidden repositories and setting
 
 **Does it search private repositories?** No. Only public GitHub repositories.
 
-**How often is data refreshed?** The discovery feed is collected by GitHub Actions, scheduled every 15 minutes; actual runs depend on GitHub's scheduler. Live search queries GitHub directly.
+**How often is data refreshed?** The discovery feed is collected by GitHub Actions, which attempts a run every 15 minutes but does not guarantee every scheduled trigger or a fixed refresh interval. The page shows the last complete collection time and per-route health. Live search queries GitHub directly.
 
 **Why do results sometimes shrink or fail?** GitHub's anonymous API is rate-limited, typically about 10 searches per minute and 60 REST requests per hour per IP. Try again later; already loaded content stays available.
 
