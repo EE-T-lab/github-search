@@ -49,7 +49,8 @@ async function main(){
   const matlabPlan=S.discoveryPlan('替代 MATLAB');
   assert.equal(matlabPlan.id,'matlab-alternative');
   assert.equal(matlabPlan.alternativeTo,'MATLAB');
-  for(const q of ['Python 代替 MATLAB','有没有能代替 MATLAB 的软件','类似 MATLAB 的科学计算软件']){
+  for(const q of ['Python 代替 MATLAB','有没有能代替 MATLAB 的软件','类似 MATLAB 的科学计算软件',
+    'MATLAB replacement','open source software similar to MATLAB','MATLAB-like scientific computing']){
     assert.equal(S.discoveryPlan(q)?.id,'matlab-alternative',q+' should be recognized as MATLAB alternative intent');
   }
   const octave=item('gnu-octave/octave','octave','GNU Octave is a MATLAB compatible high-level language for scientific computing and numerical analysis.');
