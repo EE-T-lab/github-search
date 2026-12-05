@@ -58,7 +58,7 @@ class SnapshotTests(unittest.TestCase):
         with working_directory() as directory:
             snapshot, cursor = (Path(directory) / name for name in ("snapshot.json", "cursor.json"))
             when = dt.datetime(2026, 11, 30, tzinfo=dt.timezone.utc)
-            collector.run_snapshot_round(snapshot, cursor, now=when, budget=1,
+            collector.run_snapshot_round(snapshot, cursor, now=when, budget=8,
                                          request=lambda *_: (200, {"items": [repo(1)], "total_count": 1}, {}))
             old = snapshot.read_bytes()
             latest = when + dt.timedelta(minutes=15)
@@ -69,7 +69,9 @@ class SnapshotTests(unittest.TestCase):
             report = collector.run_snapshot_round(snapshot, cursor, now=latest,
                                                   request=lambda *_: (200, {"items": [], "total_count": 0}, {}))
             self.assertEqual(report["status"], "unchanged")
-            self.assertEqual(snapshot.read_bytes(), old)
+            refreshed = json.loads(snapshot.read_text(encoding="utf-8"))
+            self.assertEqual(refreshed["last_success_at"], latest.isoformat())
+            old = snapshot.read_bytes()
             report = collector.run_snapshot_round(snapshot, cursor, now=latest,
                                                   request=lambda *_: (429, {}, {"retry-after": "900"}))
             self.assertEqual(len(report["requests"]), 1)
