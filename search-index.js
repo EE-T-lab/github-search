@@ -394,7 +394,12 @@ function discoveryPlan(query,translated=''){
  // Keep the classical three-body physics problem separate from the Three Body franchise.
  if((/三体问题/.test(raw)||(/三体/.test(raw)&&/(?:模拟|仿真|轨道|引力|物理|simulation|orbit|gravity)/i.test(raw)))&&!/(?:二创|二次创作|同人|粉丝创作|fanfiction|fan art|fan-made)/i.test(raw))return null;
  const constraints=extractConstraints(raw);
- const task=taskBridges.find(x=>x.re.test(raw));
+ const videoDownloaderIntent=/(?:视频下载(?:器|工具|管理器)?|下载视频|(?:youtube|bilibili|b站|哔哩哔哩|抖音).{0,12}下载|下载.{0,12}(?:youtube|bilibili|b站|哔哩哔哩|抖音))/i.test(raw);
+ const torrentClientIntent=/(?:bt|bittorrent|torrent).{0,8}(?:客户端|下载器|下载管理器|client|downloader)|(?:种子|磁力链接).{0,8}(?:客户端|下载器|下载管理器)/i.test(raw);
+ const task=taskBridges.find(x=>{
+  if(x.id==='download-manager'&&(videoDownloaderIntent||torrentClientIntent))return false;
+  return x.re.test(raw);
+ });
  const entity=discoveryEntities.find(e=>e.aliases.some(a=>contains(raw,canon(a))||(tr&&contains(tr,canon(a)))));
  if(task&&(!entity||task.prefer)){const laneItems=rows=>(rows||[]).map(([label,query,requiredAny,requiredAll])=>({label,query,requiredAny,requiredAll}));const lanes=[
   {id:'direct',title:'直接解决当前需求',description:'优先寻找能够完成这项任务的项目。',note:'使用形态、系统兼容性和部署要求以项目文档为准。',items:laneItems(task.direct)},
@@ -475,7 +480,8 @@ function discoveryPlan(query,translated=''){
 function compoundPlan(q){q=String(q||'').toLowerCase();if(!/[\u3400-\u9fff]/.test(q))return null;const has=t=>/^[a-z0-9]+$/i.test(t)?new RegExp('(?:^|[^a-z0-9])'+t+'(?:$|[^a-z0-9])','i').test(q):q.includes(t);for(const [groups,queries,boosts] of compoundRules){if(groups.every(g=>g.split('|').some(has)))return {queries,boosts};}return null;}
 function rankLive(items,liveIds,query,mode,terms=[],docFor=()=>null,options={},translated=''){
   const plan=mode==='smart'&&!nameIntent(query,mode)?discoveryPlan(query,translated):null;
-  if(plan?.alternativeTo)items=items.filter(item=>!isAlternativeTarget(item,plan.alternativeTo));
+  const alternativeTo=plan?.alternativeTo||options.excludeAlternativeTo||'';
+  if(alternativeTo)items=items.filter(item=>!isAlternativeTarget(item,alternativeTo));
   let base=bilingualRank(items,query,mode,terms,docFor,options,translated);
   const compound=mode==='smart'&&!nameIntent(query,mode)?compoundPlan(query):null;
   if(compound){
@@ -494,15 +500,18 @@ function rankLive(items,liveIds,query,mode,terms=[],docFor=()=>null,options={},t
     }
     base=[...rows.values()].sort((a,b)=>a.tier-b.tier||b.score-a.score);
   }
+  // Tier-5 phrase matches still carry explicit lexical evidence. Keep them below
+  // stronger matches; only raw GitHub hits with no ranking evidence stay hidden.
   const weakBase=base.filter(r=>r.tier===5);
   base=base.filter(r=>r.tier<5);
-  if(!liveIds.size&&!compound)return base;
-  const sims=sparseSimilarity(items,query,terms,translated),by=new Map(base.map(r=>[r.item.id,r]));
+  if(!liveIds.size&&!compound)return [...base,...weakBase];
+  const sims=sparseSimilarity(items,query,terms,translated),by=new Map([...base,...weakBase].map(r=>[r.item.id,r]));
   const named=nameIntent(query,mode);
   // Unverified GitHub hits are opt-in and capped; they never fill the default results list.
   const unverifiedLimit=Number.isInteger(options.unverifiedLimit)?Math.max(0,Math.min(10,options.unverifiedLimit)):0;
   if(!named&&unverifiedLimit>0){
-    const candidates=[...weakBase,...items.filter(item=>liveIds.has(item.id.toLowerCase())&&!by.has(item.id)).map(item=>({item,tier:5,score:sims.get(item.id)||0,evidence:['GitHub 原站检索命中，功能相关性待核查']}))];
+    const candidates=items.filter(item=>liveIds.has(item.id.toLowerCase())&&!by.has(item.id))
+      .map(item=>({item,tier:5,score:sims.get(item.id)||0,evidence:['GitHub 原站检索命中，功能相关性待核查']}));
     let added=0;for(const candidate of candidates){if(by.has(candidate.item.id))continue;by.set(candidate.item.id,candidate);if(++added>=unverifiedLimit)break;}
   }
   const rows=[...by.values()].map(r=>({...r,vector:sims.get(r.item.id)||0,combined:r.score+(sims.get(r.item.id)||0)*1.2}));
@@ -526,7 +535,8 @@ function rankLive(items,liveIds,query,mode,terms=[],docFor=()=>null,options={},t
 // promote a generic tool to a work-specific hit. No extra network requests.
 function rankAssociative(items,liveIds,query,mode,terms=[],docFor=()=>null,options={},translated=''){
  const plan=mode==='smart'&&!nameIntent(query,mode)?discoveryPlan(query,translated):null;
- if(plan?.alternativeTo)items=items.filter(item=>!isAlternativeTarget(item,plan.alternativeTo));
+ const alternativeTo=plan?.alternativeTo||options.excludeAlternativeTo||'';
+ if(alternativeTo)items=items.filter(item=>!isAlternativeTarget(item,alternativeTo));
  const direct=rankLive(items,liveIds,query,mode,terms,docFor,options,translated);
  if(!plan)return direct;
  const strong=r=>r.tier<=1||(r.tier===2&&r.coverage>=.66);
