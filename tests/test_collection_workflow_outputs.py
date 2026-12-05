@@ -61,6 +61,18 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
         self.assertTrue(result["publish"])
         self.assertEqual(output["publish"], "true")
 
+    def test_manual_dispatch_can_redeploy_an_unchanged_valid_snapshot(self):
+        report = json.dumps({"status": "unchanged", "snapshot_ready": True})
+        result, output = self.evaluate(report, event="workflow_dispatch")
+        self.assertTrue(result["publish"])
+        self.assertEqual(output["publish"], "true")
+
+    def test_manual_dispatch_never_publishes_without_a_valid_snapshot(self):
+        report = json.dumps({"status": "unchanged", "snapshot_ready": False})
+        result, output = self.evaluate(report, event="workflow_dispatch")
+        self.assertFalse(result["publish"])
+        self.assertEqual(output["publish"], "false")
+
     def test_rate_limit_retains_status_but_does_not_publish(self):
         report = json.dumps({
             "status": "limited", "snapshot_ready": True, "failed_lanes": ["C_new"],
