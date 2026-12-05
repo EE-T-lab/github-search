@@ -316,7 +316,7 @@ function exactNameQuery(query){
 }
 function nameIntent(query,mode='smart'){let q=clean(query);return mode==='name'||/^[a-z0-9_.-]+\/[a-z0-9_.-]+$/i.test(q)||(exactNameQualifier.test(q)&&!!exactNameQuery(q));}
 function exactName(item,query){const q=exactNameQuery(query)||clean(query);return Math.max(nameScore(q,item.full_name),nameScore(q,item.name))>=95;}
-function nameLookup(query){let q=clean(query);if(/^[a-z0-9_.-]+\/[a-z0-9_.-]+$/i.test(q))return q;const anchor=exactNameQuery(q);return (anchor||q).replace(/\s+/g,' ')+' in:name';}
+function nameLookup(query){let q=clean(query);if(/^[a-z0-9_.-]+\/[a-z0-9_.-]+$/i.test(q))return q;const anchor=exactNameQuery(q);return (anchor||q).replace(/\s+/g,' ');}
 function isAlternativeTarget(item,target){const key=norm(target);if(!key)return false;return [item?.name,item?.repo,item?.full_name].some(value=>norm(String(value||'').split('/').pop())===key);}
 function primaryUseText(item){return [item?.name,item?.repo,item?.full_name,item?.description,...(item?.topics||[])].filter(Boolean).join(' ').toLowerCase();}
 function isPrimaryVideoDownloader(item){const t=primaryUseText(item),generic=/(?:download manager|download accelerator|下载管理器|下载管理)/i.test(t);return !generic&&/(?:yt-dlp|youtube-dl|video downloader|youtube downloader|视频下载器|视频下载工具)/i.test(t);}
