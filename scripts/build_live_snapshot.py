@@ -206,7 +206,7 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
                             and any(request_row.get("lane") == lane
                                     and request_row.get("query_id") == slot["query_id"]
                                     and request_row.get("page") == slot["page"]
-                                    and request_row.get("http_status") != 200
+                                    and (request_row.get("http_status") != 200 or request_row.get("incomplete") is True)
                                     for request_row in report["requests"])]
         if failed_positions:
             cursors[lane] = min(failed_positions)
@@ -229,12 +229,14 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
     if slots and "hold_until" not in report:
         state.pop("hold_until", None)
 
-    if observed_count or removed:
+    if observed_count or removed or full_round:
         unique_by_name = {}
         for row in sorted(items.values(), key=lambda row: (row["observed_at"], row["first_seen_at"]), reverse=True):
             unique_by_name.setdefault(row["repo"].casefold(), row)
         retained = sorted(unique_by_name.values(), key=lambda row: (row["first_seen_at"], row["repo"]), reverse=True)[:2500]
-        revision = hashlib.sha256(json.dumps(retained, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:20]
+        revision = hashlib.sha256(json.dumps(
+            {"items": retained, "last_success_at": last_success},
+            ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:20]
         updated = {"schema_version": SCHEMA, "collector": collector, "api_source": API,
                    "revision": revision, "last_success_at": last_success,
                    "count": len(retained), "items": retained}
@@ -242,7 +244,8 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
             updated["emptied_by_takedowns"] = True
         write_changed(snapshot_path, updated)
         report.update(status=("partial" if failed_lanes else
-                               "updated" if observed_count else "moderated"),
+                               "updated" if observed_count else
+                               "moderated" if removed else "unchanged"),
                       count=len(retained), revision=revision,
                       new_count=len(set(items) - old_ids), observed_count=observed_count)
         snapshot = updated
