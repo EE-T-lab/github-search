@@ -154,6 +154,7 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
         partial_step = workflow_text.split("Commit unpublished partial snapshot checkpoint", 1)[1].split(
             "Commit cursor and cooldown state without snapshot", 1
         )[0]
+        self.assertIn("steps.collect.outputs.publish != 'true'", partial_step)
         self.assertIn("steps.collect.outputs.status == 'partial'", partial_step)
         self.assertIn("git add -- data/live_feed_snapshot.json data/snapshot_state.json", partial_step)
         self.assertNotIn("upload-pages-artifact", partial_step)
@@ -175,7 +176,7 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
     def test_partial_lane_failures_fail_health_after_preserving_successful_routes(self):
         workflow_text = (ROOT / ".github" / "workflows" / "refresh.yml").read_text(encoding="utf-8")
         self.assertIn(
-            'echo "::error::The collection batch was incomplete. The previous published snapshot was retained; incomplete lanes will retry."',
+            'echo "::error::The public site was not updated. The partial collection checkpoint was saved internally; failed lanes will retry."',
             workflow_text,
         )
         health_step = workflow_text.split("Surface collection health", 1)[1]
