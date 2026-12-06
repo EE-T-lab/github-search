@@ -18,10 +18,8 @@
     "B_active:open-data:14d|q:e5fe9a70ffeb7553": 2,
     "A_new:desktop-app:45d|q:d9758805f789f466": 2,
     "B_active:global:30d|q:30043ea90435220f": 2,
-    "D_niche:3d-printing|q:c8d1bb97f23ddcee": 2,
     "A_new:visualization:45d|q:9edb64141cda0bc4": 1,
     "B_active:cli:14d|q:f5c2b302dd9b82c9": 2,
-    "D_niche:robotics|q:a7273e83dd87ce79": 2,
     "A_new:creative-coding:45d|q:9adb81e048606066": 1,
     "B_active:webapp:14d|q:a8bad9b93ea70ce8": 2,
     "D_niche:photogrammetry|q:2f0631da0b885f93": 2,
@@ -36,11 +34,9 @@
     "D_niche:education|q:9b17589960d82312": 2,
     "A_new:productivity:45d|q:e650f36058b86f91": 2,
     "B_active:privacy:14d|q:3b07e18924c97cd7": 2,
-    "C_mature:multimedia|q:7ef20c4341dee34c": 1,
     "D_niche:gis|q:7392fbadc899ddee": 3,
     "A_new:desktop-app:45d|q:59409629add6a015": 2,
     "B_active:local-first:14d|q:fbb1e04543a083fd": 2,
-    "C_mature:pdf|q:d2f0f0f4153fdd77": 3,
     "D_niche:astronomy|q:23baafff0f7a72c0": 3,
     "A_new:visualization:45d|q:95fb67db18766ed0": 1,
     "B_active:open-data:14d|q:dcdf658bfee0e3eb": 2,
@@ -65,13 +61,21 @@
     "A_new:productivity:45d|q:090f1d8d88a9081f": 2,
     "B_active:utility:14d|q:fc6c8b2e5569103d": 2,
     "C_mature:note-taking|q:f76c442944448bcf": 2,
-    "D_niche:music|q:70d218e826147d18": 3
+    "D_niche:music|q:70d218e826147d18": 3,
+    "A_new:desktop-app:45d|q:7fd4b9e72c7ead06": 2,
+    "B_active:terminal:14d|q:54fb7343e2abe248": 2,
+    "C_mature:multimedia|q:7ef20c4341dee34c": 1,
+    "D_niche:3d-printing|q:c8d1bb97f23ddcee": 3,
+    "A_new:visualization:45d|q:875f7e1e8bf028f3": 1,
+    "B_active:privacy:14d|q:6635cd3081da21ad": 2,
+    "C_mature:pdf|q:d2f0f0f4153fdd77": 4,
+    "D_niche:robotics|q:a7273e83dd87ce79": 3
   },
   "lane_cursors": {
-    "A_new": 1,
-    "B_active": 4,
-    "C_mature": 6,
-    "D_niche": 8
+    "A_new": 3,
+    "B_active": 6,
+    "C_mature": 8,
+    "D_niche": 10
   },
-  "round_index": 88
+  "round_index": 96
 }
