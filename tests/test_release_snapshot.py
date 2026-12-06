@@ -127,3 +127,18 @@ class SnapshotTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CategoryClassificationTests(unittest.TestCase):
+    def test_user_facing_apps_are_not_misclassified_as_developer_resources(self):
+        self.assertEqual(collector.category_for("Subsonic Android music player client"), "software")
+        self.assertEqual(collector.category_for("ytmdl YouTube audio downloader"), "software")
+        self.assertEqual(collector.category_for("A desktop GUI application"), "software")
+
+    def test_explicit_developer_artifacts_remain_developer_resources(self):
+        self.assertEqual(collector.category_for("Create React App starter template"), "dev")
+        self.assertEqual(collector.category_for("API client SDK library"), "dev")
+        self.assertEqual(collector.category_for("Web app framework"), "dev")
+
+    def test_unknown_projects_are_not_forced_into_developer_resources(self):
+        self.assertEqual(collector.category_for("A small collection of useful notes"), "other")
