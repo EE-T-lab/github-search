@@ -148,11 +148,22 @@ class CollectionWorkflowOutputTests(unittest.TestCase):
         )
         self.assertIn("git add -- data/live_feed_snapshot.json data/snapshot_state.json", workflow_text)
 
+    def test_partial_checkpoint_persists_candidate_snapshot_without_pages_artifact(self):
+        workflow_text = (ROOT / ".github" / "workflows" / "refresh.yml").read_text(encoding="utf-8")
+        self.assertIn("Commit unpublished partial snapshot checkpoint", workflow_text)
+        partial_step = workflow_text.split("Commit unpublished partial snapshot checkpoint", 1)[1].split(
+            "Commit cursor and cooldown state without snapshot", 1
+        )[0]
+        self.assertIn("steps.collect.outputs.status == 'partial'", partial_step)
+        self.assertIn("git add -- data/live_feed_snapshot.json data/snapshot_state.json", partial_step)
+        self.assertNotIn("upload-pages-artifact", partial_step)
+        self.assertIn("Checkpoint partial GitHub discovery collection", partial_step)
+
     def test_non_publish_runs_can_commit_cursor_without_snapshot(self):
         workflow_text = (ROOT / ".github" / "workflows" / "refresh.yml").read_text(encoding="utf-8")
         self.assertIn("Commit cursor and cooldown state without snapshot", workflow_text)
         self.assertIn(
-            "steps.collect.outputs.status == 'unchanged' || steps.collect.outputs.status == 'limited' || steps.collect.outputs.status == 'cooldown' || steps.collect.outputs.status == 'partial' || steps.collect.outputs.status == 'refreshed'",
+            "steps.collect.outputs.status == 'unchanged' || steps.collect.outputs.status == 'limited' || steps.collect.outputs.status == 'cooldown' || steps.collect.outputs.status == 'refreshed'",
             workflow_text,
         )
         cursor_step = workflow_text.split("Commit cursor and cooldown state without snapshot", 1)[1].split(
