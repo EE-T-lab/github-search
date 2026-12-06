@@ -56,12 +56,19 @@ jobs:
           if git diff --cached --quiet; then exit 0; fi
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Update GitHub discovery snapshot'
           git push origin HEAD
+      - name: Commit unpublished partial snapshot checkpoint
+        if: steps.collect.outcome == 'success' && steps.collect.outputs.publish != 'true' && steps.collect.outputs.status == 'partial'
+        run: |
+          git add -- data/live_feed_snapshot.json data/snapshot_state.json
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Checkpoint partial GitHub discovery collection'
+          git push origin HEAD
       - name: Commit cursor and cooldown state without snapshot
-        if: steps.collect.outcome == 'success' && steps.collect.outputs.publish != 'true' && (steps.collect.outputs.status == 'unchanged' || steps.collect.outputs.status == 'limited' || steps.collect.outputs.status == 'cooldown' || steps.collect.outputs.status == 'partial' || steps.collect.outputs.status == 'refreshed')
+        if: steps.collect.outcome == 'success' && steps.collect.outputs.publish != 'true' && (steps.collect.outputs.status == 'unchanged' || steps.collect.outputs.status == 'limited' || steps.collect.outputs.status == 'cooldown' || steps.collect.outputs.status == 'refreshed')
         run: |
           git add -- data/snapshot_state.json
           if git diff --cached --quiet; then exit 0; fi
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Update GitHub discovery collection cursor'
+          git -c user.name='github-actions[bot]' -c user.email='41898282+users.noreply.github.com' commit -m 'Update GitHub discovery collection cursor'
           git push origin HEAD
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
         if: steps.collect.outputs.publish == 'true'
