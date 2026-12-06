@@ -8,7 +8,7 @@ const state={
  liveSource:'', liveCheckedAt:'', compareIds:local('dr0412_compare_ids',[]), compareOpen:false,
  scene:'everyday', sceneMatches:new Map(), explore:false, hiddenRepos:local('dr047_hidden_repos',[]),
  discoverySeen:local('dr046_discovery_seen',[]), seenAt:local('dr051_seen_at',{}), trendMode:'', category:'daily',
- resource:'all', mode:'smart', query:'', activeDiscoveryLane:'direct', activeDiscoveryQuery:'', sort:'relevance', matches:new Map(),
+ resource:'all', mode:'smart', query:'', activeDiscoveryLane:'direct', activeDiscoveryQuery:'', sort:'relevance', matches:new Map(), unverifiedMatches:[],
  page:0, pool:[], saved:RadarToolboxShare.loadUnifiedSaved(localStorage), usage:'all', translations:local('dr040_translations',{}),
  queryTranslations:local('dr044_query_translations',{}), resetSeenConfirmUntil:0, resetSeenTimer:null
 };
@@ -113,26 +113,32 @@ async function readTakedowns(){
   return true;
  }catch{return false;}
 }
-async function readSnapshot(){
- const response=await fetch('data/live_feed_snapshot.json',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
- if(!response.ok)throw Error('快照 HTTP '+response.status);
- const snapshot=await response.json();
- const published=!!snapshot.count||snapshot.emptied_by_takedowns===true;
- if(snapshot.schema_version!=='discovery_radar.live_snapshot.v3'||snapshot.collector!=='github_actions'||snapshot.api_source!==officialApi||
+function validSnapshot(snapshot){
+ const published=!!snapshot?.count||snapshot?.emptied_by_takedowns===true;
+ if(snapshot?.schema_version!=='discovery_radar.live_snapshot.v3'||snapshot?.collector!=='github_actions'||snapshot?.api_source!==officialApi||
   !Array.isArray(snapshot.items)||snapshot.count!==snapshot.items.length||
   (published&&(!/^[0-9a-f]{20}$/.test(snapshot.revision)||!Number.isFinite(Date.parse(snapshot.last_success_at))||
-    snapshot.items.some(x=>!canonicalRepo(x)||x.api_source!==officialApi||x.api_url!==officialApi+'/repos/'+x.repo))))
-  throw Error('快照来源或格式无法验证');
+    snapshot.items.some(x=>!canonicalRepo(x)||x.api_source!==officialApi||x.api_url!==officialApi+'/repos/'+x.repo))))return false;
  const previous=state.snapshotMeta;
- if(previous?.last_success_at&&(!published||Date.parse(snapshot.last_success_at)<Date.parse(previous.last_success_at)))throw Error('快照版本早于已加载版本');
- if(previous&&previous.revision===snapshot.revision)return {changed:false,fresh:[]};
+ if(previous?.last_success_at&&(!published||Date.parse(snapshot.last_success_at)<Date.parse(previous.last_success_at)))return false;
+ return true;
+}
+async function readSnapshot(){
+ const url=new URL('data/live_feed_snapshot.json',location.href).href;
+ const loaded=await RadarSnapshotCache.readWithFallback(url,{fetcher:(u,o)=>fetch(u,o),requestOptions:()=>({signal:AbortSignal.timeout(10000)}),validate:async response=>{try{return validSnapshot(await response.json())}catch{return false}}});
+ const snapshot=await loaded.response.json();
+ if(!validSnapshot(snapshot))throw Error('快照来源或格式无法验证');
+ const cached=loaded.source==='cache';
+ const published=!!snapshot.count||snapshot.emptied_by_takedowns===true;
+ const previous=state.snapshotMeta;
+ if(previous&&previous.revision===snapshot.revision)return {changed:false,fresh:[],cached};
  const known=new Set(state.feedItems.map(x=>x.repo.toLowerCase()));
  const rows=snapshot.items.filter(officialRecord).map(row=>({...row,discoverySource:'snapshot'}));
  const prior=new Map(state.feedItems.map(x=>[x.repo.toLowerCase(),x]));
  state.snapshotMeta={...snapshot,items:undefined};
  state.feedItems=mergeDiscovery(rows.map(x=>mergeCardDetails(prior.get(x.repo.toLowerCase())||{},x)),state.onlineItems);
  publicApi.register(state.feedItems);
- return {changed:true,fresh:rows.filter(x=>!known.has(x.repo.toLowerCase())).map(x=>x.repo.toLowerCase())};
+ return {changed:true,fresh:rows.filter(x=>!known.has(x.repo.toLowerCase())).map(x=>x.repo.toLowerCase()),cached};
 }
 function mergeDiscovery(cloud,online){
  const items=new Map(cloud.map(x=>[x.repo.toLowerCase(),x]));
@@ -146,6 +152,7 @@ function activeDiscoveryView(){
  return [state.category,state.explore,state.scene,state.resource,state.usage,state.dailyDate,state.query].join('|');
 }
 function snapshotMessage(result,error){
+ if(result?.cached&&state.snapshotMeta?.last_success_at)return '联网更新暂时失败，已使用本机保存的上次成功快照，采集于 '+formatTime(state.snapshotMeta.last_success_at)+'。';
  if(error)return '读取最新云端快照失败。';
  if(state.snapshotMeta?.emptied_by_takedowns)return '云端快照已执行项目下架，当前暂无快照候选。';
  if(!state.snapshotMeta?.count)return '云端快照暂未取得可展示的官方项目。';
@@ -179,11 +186,13 @@ function select({unseen=false,priority=[]}={}){
   const terms=direction?[]:expand(state.query);
   const ranked=RadarSearch.rankLive(rows,new Set(rows.map(x=>x.id.toLowerCase())),direction||state.query,state.mode,terms,
    x=>({intro:state.translations[x.id]?.description||x.description,lines:x.features,zh:state.translations[x.id]?.features||[]}),
-   {sort:state.sort,metric:(x,f)=>RadarSearch.metrics(metricRecord(x),f)},direction?'':state.queryTranslations[state.query]||'');
-  state.matches=new Map(ranked.map(r=>[r.item.id,r]));
-  const rankedIds=new Set(ranked.map(r=>r.item.id));
-  return [...ranked.map(r=>r.item),...rows.filter(x=>!rankedIds.has(x.id))];
+   {sort:state.sort,includeUnverified:true,metric:(x,f)=>RadarSearch.metrics(metricRecord(x),f)},direction?'':state.queryTranslations[state.query]||'');
+  const verified=ranked.filter(r=>r.tier<5);
+  state.unverifiedMatches=ranked.filter(r=>r.tier===5).slice(0,100);
+  state.matches=new Map(verified.map(r=>[r.item.id,r]));
+  return verified.map(r=>r.item);
  }
+ state.unverifiedMatches=[];
  if(state.category==='saved')return rows;
  if(!state.explore&&state.category==='top')rows=rows.filter(x=>metricValue(x)>=1000).sort((a,b)=>metricValue(b)-metricValue(a));
  else if(!state.explore&&state.category==='scene'){
@@ -271,18 +280,13 @@ function showcaseLinks(x){
  return links.length?`<div class="showcase-links">${links.map(([u,label])=>`<a href="${E(u)}" target="_blank" rel="noopener noreferrer">${E(label)} ↗</a>`).join('')}</div>`:'';
 }
 function accessClues(x){
- const hints=[];
  const mode=String(x.usage_primary||x.usage_mode||'unknown');
  const cap=x.capabilities||{};const release=cap.release_assets||x.release_assets||{};
- if(mode==='web')hints.push('网页可直接体验');
- if(mode==='desktop'||release.status==='verified_desktop_installer'||release.status==='verified_portable_binary'||release.has_desktop_installer)hints.push('有可下载版本');
- if(mode==='self_hosted'||mode==='developer')hints.push('需要自行配置');
- if(Array.isArray(x.usage_labels)){
-  if(x.usage_labels.includes('desktop_app')&&!hints.includes('有可下载版本'))hints.push('有桌面版线索');
-  if(x.usage_labels.includes('self_hosted')&&!hints.includes('需要自行配置'))hints.push('需要自行配置');
- }
- if(!hints.length)return '';
- return `<div class="access-clues"><strong>怎么使用</strong><span>${hints.map(E).join(' · ')}</span></div>`;
+ const hasInstallers=release.status==='verified_desktop_installer'||release.status==='verified_portable_binary'||!!release.has_desktop_installer;
+ const usage=mode==='web'?'网页体验':mode==='desktop'?'桌面应用线索':mode==='self_hosted'||mode==='developer'?'需要配置':'使用方式未核实';
+ const install=hasInstallers?'已核实可下载版本':mode==='web'?'网页入口需核实':mode==='desktop'?'安装包未核实':'安装方式未核实';
+ const programming=typeof cap.requires_programming==='boolean'?(cap.requires_programming?'需要编程':'无需编程'):'编程要求未核实';
+ return `<div class="access-clues"><strong>使用判断</strong><span>${E(usage)} · ${E(install)} · Windows 支持未核实 · ${E(programming)}</span></div>`;
 }
 function cardContent(x,t){
  const c=x.card_content||{},caps=x.capabilities||{};
@@ -364,7 +368,7 @@ function renderSearchIntentSummary(){const panel=$('searchIntentSummary');if(!pa
 function card(x){
  const t=textBlock(x),content=cardContent(x,t),url=safe(x.html_url),source=safe(x.source),home=safe(x.homepage);
  const saved=state.saved.some(y=>y.id===x.id),match=state.query?state.matches.get(x.id):null;
- const matchText=match?`${match.layer==='tools'||state.activeDiscoveryQuery&&state.activeDiscoveryLane==='tools'?'辅助工具 · 非主题专属 · ':match.layer==='adjacent'||state.activeDiscoveryQuery&&state.activeDiscoveryLane==='adjacent'?'延伸方向 · 非主题专属 · ':''}${(state.mode==='name'?['名称精确匹配','名称部分匹配','拼写接近'][match.tier]:['名称精确匹配','功能匹配','部分需求匹配','关联结果','词组接近','原站候选 · 待核查'][match.tier])} · ${match.evidence.slice(0,3).join(' / ')}`:'';
+ const matchText=match?`${match.layer==='tools'||state.activeDiscoveryQuery&&state.activeDiscoveryLane==='tools'?'辅助工具 · 非主题专属 · ':match.layer==='adjacent'||state.activeDiscoveryQuery&&state.activeDiscoveryLane==='adjacent'?'延伸方向 · 非主题专属 · ':''}${(state.mode==='name'?['仓库名完全匹配','仓库名部分匹配','拼写接近'][match.tier]:['仓库名完全匹配','功能匹配','部分需求匹配','关联结果','词组接近','原站候选 · 待核查'][match.tier])} · ${match.evidence.slice(0,3).join(' / ')}`:'';
  const daily=state.category==='daily'&&!state.explore&&!state.query,isToday=!state.dailyDate||state.dailyDate===RadarDiscovery.localDay();
  const lead=daily&&isToday&&state.page===0&&state.resource==='all'&&state.pool[0]?.id===x.id;
  const featureBlock=content.features.length?`<div class="repo-features"><strong class="features-label">它能帮你做什么</strong><ul>${content.features.map(f=>`<li>${E(f)}</li>`).join('')}</ul></div>`:'';
@@ -400,6 +404,7 @@ function renderRelatedDiscovery(){
  panel.innerHTML=`<div class="related-head"><div><div class="related-kicker">RELATED DISCOVERY</div><strong>${plan.alternativeTo?'寻找 '+E(plan.alternativeTo)+' 的替代方案':'围绕「'+E(plan.subject)+'」继续探索'}</strong><p>已识别主题：${E(plan.subject)} · 任务意图：${E(plan.intent)}${plan.input&&plan.output?' · '+E(plan.input)+' → '+E(plan.output):''}${plan.modality?' · 形式：'+E(plan.modality):''}${plan.constraints?.length?' · 保留条件：'+E(plan.constraints.join('、')):''}</p></div><span class="related-hint">${plan.alternativeTo?'按主要用途比较候选，不默认视为完全平替':plan.input&&plan.output?'先匹配能完成这项输入到输出任务的项目':'先找直接相关项目，再扩展到相邻方向与辅助工具'}</span></div><div class="related-lanes">${plan.lanes.map(lane=>`<section class="related-lane${lane.id===active.id?' active':''}"><div class="related-lane-title"><strong>${E(lane.title)}</strong><small>${E(lane.description)}</small></div><div class="related-chips">${lane.items.map(item=>`<button type="button" class="related-chip${lane.id===active.id&&item.query===state.activeDiscoveryQuery?' active':''}" data-discovery-lane="${E(lane.id)}" data-discovery-query="${E(item.query)}" aria-pressed="${String(lane.id===active.id&&item.query===state.activeDiscoveryQuery)}">${E(item.label)} <span>↗</span></button>`).join('')}</div></section>`).join('')}</div><p class="related-note">${E(active.note)} 点击某个方向后，会保留原始主题，并单独检索该方向。</p>`;
 }
 function render(reset=false){
+ document.body.classList.toggle('search-active',!!state.query);
  if(reset){state.pool=select();state.page=0}
  const rows=state.pool, shown=rows.slice(state.page*8,state.page*8+8);
  const dailyView=state.category==='daily'&&!state.explore&&!state.query,today=RadarDiscovery.localDay(),selectedDay=state.dailyDate||today;
@@ -430,7 +435,8 @@ function render(reset=false){
  });
  $('resourceFilters').hidden=state.category==='saved';
  const usageCounts=RadarUsageModes.counts(state.query?state.live:state.feedItems);
- $('usageFilters').hidden=state.category==='saved'||!usageCounts.all;
+ const hasVerifiedUsage=!!(usageCounts.easy||usageCounts.web||usageCounts.desktop||usageCounts.configured);
+ $('usageFilters').hidden=state.category==='saved'||!usageCounts.all||!hasVerifiedUsage;
  document.querySelectorAll('[data-usage]').forEach(b=>{
   const active=b.dataset.usage===state.usage;
   b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));
@@ -446,7 +452,7 @@ function render(reset=false){
  const nameLike=!!state.query&&RadarSearch.nameIntent(state.query,state.mode);
  const exactCount=state.query?rows.filter(x=>RadarSearch.exactName(x,state.query)).length:0;
  $('searchMatchNotice').hidden=!state.query||(!exactCount&&!nameLike);
- $('searchMatchNotice').textContent=exactCount?`找到 ${exactCount} 个名称完全匹配的项目。`:'当前结果没有完全同名的仓库。';
+ $('searchMatchNotice').textContent=nameLike?(exactCount?`找到 ${exactCount} 个仓库名匹配候选；已优先检索非 fork 仓库并按 Star 排序。同名不代表官方。`:'当前没有仓库名匹配的候选。'):(exactCount?`找到 ${exactCount} 个仓库名完全匹配的项目。`:'当前结果没有完全同名的仓库。');
  renderSearchIntentSummary();renderRelatedDiscovery();
  $('githubSearchLink').href='https://github.com/search?type=repositories&q='+encodeURIComponent(state.query);
  $('resultCount').textContent=`${rows.length} 项 · ${rows.length?state.page+1:0}/${Math.ceil(rows.length/8)} 批`;
@@ -474,7 +480,12 @@ function render(reset=false){
  $('exploreButton').classList.toggle('active',state.explore);
  if(state.category!=='saved')rememberSeen(shown);
  const emptyTitle=state.liveBusy?'正在搜索 GitHub':state.feedBusy?'正在读取最新云端数据':discovering?'当前没有可展示的候选':'暂未找到匹配项目';
- $('resultsGrid').innerHTML=shown.length?shown.map(card).join(''):`<div class="empty-state"><div class="empty-icon">✳</div><h3>${emptyTitle}</h3><p>${discovering?'可以刷新发现或搜索 GitHub 公开仓库。':'可以调整筛选或打开 GitHub 原站。'}</p></div>`;
+ $('resultsGrid').innerHTML=shown.length?shown.map(card).join(''):`<div class="empty-state"><div class="empty-icon">✳</div><h3>${state.query&&state.unverifiedMatches.length?'没有找到足够相关的项目':emptyTitle}</h3><p>${state.query&&state.unverifiedMatches.length?'可展开下方待核查候选；这些项目尚未验证与当前需求相关。':discovering?'可以刷新发现或搜索 GitHub 公开仓库。':'可以调整筛选或打开 GitHub 原站。'}</p></div>`;
+ const unverifiedPanel=$('unverifiedCandidates'),unverifiedList=$('unverifiedList'),unverifiedSummary=$('unverifiedSummary');
+ const unverified=state.query?state.unverifiedMatches:[];
+ unverifiedPanel.hidden=!unverified.length;
+ unverifiedSummary.textContent=`查看待核查候选（${unverified.length}）· 尚未验证与当前需求相关`;
+ unverifiedList.innerHTML=unverified.slice(0,20).map(r=>{const x=r.item;return `<article class="unverified-item"><div><a href="${E(safe(x.html_url))}" target="_blank" rel="noopener noreferrer">${E(x.name)}</a><span>${E(x.full_name)}</span></div><p>${E(x.description||'暂无仓库简介')}</p><small>GitHub 原站检索命中，但现有简介与功能证据不足；可能与当前需求无关。</small></article>`}).join('');
  bindCardMediaFallbacks();renderCompare();
  $('exportSaved').hidden=state.category!=='saved';
  $('exportSaved').disabled=!state.saved.some(officialRecord);
@@ -513,7 +524,7 @@ async function refreshDiscovery(){
   if(!sameView())return;
   if(state.query)return await liveSearch();
   if(state.category==='saved')return await verifyFavorites();
-  try{snapshot=await readSnapshot()}catch{readError=true}
+  try{snapshot=await readSnapshot();readError=!!snapshot.cached}catch{readError=true}
   if(!sameView())return;
   const summary=snapshotMessage(snapshot,readError)+(moderationOK?'':' 暂未能复核最新下架名单。');
   if(state.dailyDate&&state.dailyDate!==RadarDiscovery.localDay()){
