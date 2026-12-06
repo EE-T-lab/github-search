@@ -114,7 +114,7 @@ jobs:
               echo "::warning::GitHub Search is rate-limited or cooling down. The last valid snapshot was retained."
               ;;
             partial)
-              echo "::error::The collection batch was incomplete. The previous published snapshot was retained; incomplete lanes will retry."
+              echo "::error::The public site was not updated. The partial collection checkpoint was saved internally; failed lanes will retry."
               exit 1
               ;;
             updated|moderated|refreshed|unchanged)
