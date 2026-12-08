@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 API = "https://api.github.com"
 SCHEMA = "discovery_radar.live_snapshot.v3"
 REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+EXPECTED_LANES = {"A_new", "B_active", "C_mature", "D_niche"}
 HEADERS = ("date", "x-github-request-id", "x-ratelimit-resource", "x-ratelimit-limit",
            "x-ratelimit-remaining", "x-ratelimit-used", "x-ratelimit-reset", "retry-after")
 
@@ -182,8 +183,6 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
                     collected[repo["github_id"]] = repo
             items.update(collected)
             observed_count += len(collected)
-            if collected:
-                last_success = observed_stamp
             row["returned"] = len(data["items"])
             row["valid"] = len(collected)
             row["incomplete"] = bool(data.get("incomplete_results"))
@@ -191,7 +190,10 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
                 snapshot_planner.advance_page_cursor(state, slot["page_key"], slot["page"],
                                                      len(data["items"]), data.get("total_count") or 0)
                 successful_lanes.add(slot["lane"])
-                cursors[slot["lane"]] = max(0, int(slot["lane_position"]) + 1)
+                # Slots are processed in execution order. Assign rather than
+                # taking max(): lane positions wrap, so max(7, 1) would
+                # incorrectly repeat position 0 after a successful wrap.
+                cursors[slot["lane"]] = int(slot["lane_position"]) + 1
             elif row["incomplete"]:
                 failed_lanes.add(slot["lane"])
         else:
@@ -200,6 +202,23 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
             state["hold_until"] = wait_until
             report["hold_until"] = wait_until
             break
+
+    # Every planned slot must be attempted, and all four lanes must have a
+    # successful response. A 200 response that exhausts the rate limit can still
+    # stop the batch, so unattempted slots are incomplete too.
+    attempted_count = len(report["requests"])
+    for slot in slots[attempted_count:]:
+        failed_lanes.add(slot["lane"])
+    if slots:
+        failed_lanes.update(EXPECTED_LANES - successful_lanes)
+
+    full_round = (bool(slots) and len(report["requests"]) == len(slots)
+                  and not failed_lanes and successful_lanes == EXPECTED_LANES)
+    if full_round:
+        last_success = stamp
+        state["last_full_success_at"] = stamp
+    elif successful_lanes:
+        state["last_partial_success_at"] = stamp
 
     if successful_lanes:
         state["round_index"] = int(state.get("round_index", 0)) + len(report["requests"])
@@ -212,27 +231,37 @@ def run_snapshot_round(snapshot_path, state_path, *, token="", budget=8,
     if slots and "hold_until" not in report:
         state.pop("hold_until", None)
 
-    if observed_count or removed:
+    if observed_count or removed or full_round:
         unique_by_name = {}
         for row in sorted(items.values(), key=lambda row: (row["observed_at"], row["first_seen_at"]), reverse=True):
             unique_by_name.setdefault(row["repo"].casefold(), row)
         retained = sorted(unique_by_name.values(), key=lambda row: (row["first_seen_at"], row["repo"]), reverse=True)[:2500]
-        revision = hashlib.sha256(json.dumps(retained, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:20]
+        revision = hashlib.sha256(json.dumps(
+            {"items": retained, "last_success_at": last_success},
+            ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:20]
         updated = {"schema_version": SCHEMA, "collector": collector, "api_source": API,
                    "revision": revision, "last_success_at": last_success,
                    "count": len(retained), "items": retained}
         if removed and not retained:
             updated["emptied_by_takedowns"] = True
         write_changed(snapshot_path, updated)
-        report.update(status="updated" if observed_count else "moderated", count=len(retained), revision=revision,
+        report.update(status=("partial" if failed_lanes else
+                               "updated" if observed_count else
+                               "moderated" if removed else
+                               "refreshed" if full_round else "unchanged"),
+                      count=len(retained), revision=revision,
                       new_count=len(set(items) - old_ids), observed_count=observed_count)
         snapshot = updated
+    elif slots and successful_lanes and failed_lanes:
+        report["status"] = "partial"
     elif slots and not successful_lanes:
         report["status"] = "limited" if "hold_until" in report else "failed"
     if slots and (state or state_path.exists()):
         write_changed(state_path, state)
     report["successful_lanes"] = sorted(successful_lanes)
     report["failed_lanes"] = sorted(failed_lanes)
+    report["planned_requests"] = len(slots)
+    report["completed_requests"] = len(report["requests"])
     report["removed_by_takedowns"] = removed
     report["snapshot_ready"] = bool(snapshot.get("last_success_at") and
                                     (snapshot.get("count") or snapshot.get("emptied_by_takedowns") is True))
