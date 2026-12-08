@@ -10,7 +10,7 @@
    if(!m||!repoRE.test(m.full_name)||!allowed(m.full_name)||m.private||!Number.isInteger(m.stargazers_count)||!Number.isInteger(m.forks_count)||m.stargazers_count<0||m.forks_count<0)return null;
    const repo=m.full_name,description=String(m.description||'').slice(0,2000),topics=Array.isArray(m.topics)?m.topics.filter(x=>typeof x==='string').slice(0,30):[],text=[repo,description,...topics].join(' '),now=new Date(clock()).toISOString();
    let category=/\b(skills?|mcp|agents?)\b/i.test(text)?'skills':/\b(datasets?|model weights|llm|machine.learning|models?)\b/i.test(text)?'data':/\b(library|framework|sdk|developer.tools|api)\b/i.test(text)?'dev':/\b(app|application|desktop|editor|game|gui|software|gis)\b/i.test(text)?'software':'dev';
-   return {id:repo,repo,full_name:repo,name:repo.split('/')[1],html_url:'https://github.com/'+repo,source:'https://github.com/'+repo+'#readme',api_source:'https://api.github.com',api_url:'https://api.github.com/repos/'+repo,github_id:m.id??null,homepage:typeof m.homepage==='string'?m.homepage:'',archived:!!m.archived,disabled:!!m.disabled,description,raw_intro:description,features:[],raw_features:[],topics,category,funny:/\b(game|creative|funny|joke|sandbox|generative.art|visualization|simulation)\b/i.test(text),is_skill:false,origin:'live_metadata',zh:/[\u3400-\u9fff]/.test(description),stargazers_count:m.stargazers_count,forks_count:m.forks_count,created_at:m.created_at||null,updated_at:m.updated_at||null,pushed_at:m.pushed_at||null,default_branch:m.default_branch||'HEAD',metrics_observed_at:now,forks_observed_at:now,observed_at:now,history:[]};
+   return {id:repo,repo,full_name:repo,name:repo.split('/')[1],html_url:'https://github.com/'+repo,source:'https://github.com/'+repo+'#readme',api_source:'https://api.github.com',api_url:'https://api.github.com/repos/'+repo,github_id:m.id??null,fork:!!m.fork,homepage:typeof m.homepage==='string'?m.homepage:'',archived:!!m.archived,disabled:!!m.disabled,description,raw_intro:description,features:[],raw_features:[],topics,category,funny:/\b(game|creative|funny|joke|sandbox|generative.art|visualization|simulation)\b/i.test(text),is_skill:false,origin:'live_metadata',zh:/[\u3400-\u9fff]/.test(description),stargazers_count:m.stargazers_count,forks_count:m.forks_count,created_at:m.created_at||null,updated_at:m.updated_at||null,pushed_at:m.pushed_at||null,default_branch:m.default_branch||'HEAD',metrics_observed_at:now,forks_observed_at:now,observed_at:now,history:[]};
   }
   async function get(path,kind){
    let now=clock();
@@ -175,6 +175,10 @@
   async function detail(repo){
    if(!repoRE.test(repo)||!allowed(repo))return {error:true,status:'此 GitHub 仓库暂不可展示。'};
    const item=known.get(repo.toLowerCase());if(!item)return {status:'可打开 GitHub 原文查看项目说明。'};
+   const priorCheck=Date.parse(item.readme_details_checked_at||'');
+   const detailTtl=item.readme_details_status==='no_evidence'?6*3600000:7*86400000;
+   if(Number.isFinite(priorCheck)&&clock()>=priorCheck&&clock()-priorCheck<detailTtl)
+    return {item,status:'已使用缓存的 README 功能证据。'};
    const result=await get('/repos/'+repo+'/readme','detail');if(!result.payload)return result;
    const doc=result.payload;let text='';try{const bytes=Uint8Array.from(atob(String(doc.content||'').replace(/\s/g,'')),c=>c.charCodeAt(0));text=new TextDecoder().decode(bytes).slice(0,200000);}catch{}
    if(!text)return {status:'README 暂无可读取文字，请查看 GitHub 原文。'};
