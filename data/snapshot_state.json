@@ -49,10 +49,8 @@
     "B_active:privacy:14d|q:6635cd3081da21ad": 2,
     "A_new:creative-coding:45d|q:48a8f2422f802a55": 1,
     "B_active:local-first:14d|q:2f9cf3e7cec7d994": 2,
-    "D_niche:photogrammetry|q:2f0631da0b885f93": 1,
     "A_new:science:45d|q:6ea1f97f7a2e9e56": 1,
     "B_active:open-data:14d|q:c24c14f9df913206": 2,
-    "D_niche:simulation|q:22d9a37cbcfcebcc": 3,
     "A_new:developer-tools:45d|q:22b13022e0e6cf57": 2,
     "B_active:global:30d|q:bc2d49d72b39591a": 2,
     "D_niche:visualization|q:8ed99d0b16f02158": 3,
@@ -67,11 +65,9 @@
     "D_niche:astronomy|q:23baafff0f7a72c0": 4,
     "A_new:visualization:45d|q:450c88fa2a02e098": 1,
     "B_active:utility:14d|q:8e46cd78a83d1608": 2,
-    "C_mature:multimedia|q:7ef20c4341dee34c": 1,
     "D_niche:science|q:e24dc6237e286394": 4,
     "A_new:creative-coding:45d|q:cb038034e4a3f0b5": 1,
     "B_active:terminal:14d|q:f23d681560da570c": 2,
-    "C_mature:pdf|q:d2f0f0f4153fdd77": 5,
     "D_niche:creative-coding|q:cc6da9c1e46dd2c2": 4,
     "A_new:science:45d|q:7381299ed9e96c24": 1,
     "B_active:privacy:14d|q:d84acb958f1011a6": 2,
@@ -96,13 +92,21 @@
     "A_new:visualization:45d|q:a4df493b1521b8f5": 1,
     "B_active:webapp:14d|q:3e96537e9095941d": 2,
     "C_mature:note-taking|q:f76c442944448bcf": 2,
-    "D_niche:robotics|q:a7273e83dd87ce79": 4
+    "D_niche:robotics|q:a7273e83dd87ce79": 4,
+    "A_new:creative-coding:45d|q:b0d8111825a02aa9": 1,
+    "B_active:opensource:14d|q:4c05807ba3212ba4": 2,
+    "C_mature:multimedia|q:7ef20c4341dee34c": 1,
+    "D_niche:photogrammetry|q:2f0631da0b885f93": 2,
+    "A_new:science:45d|q:0ac76517d41c5cda": 1,
+    "B_active:utility:14d|q:f44d676143446b4c": 2,
+    "C_mature:pdf|q:d2f0f0f4153fdd77": 6,
+    "D_niche:simulation|q:22d9a37cbcfcebcc": 4
   },
   "lane_cursors": {
-    "A_new": 3,
-    "B_active": 2,
-    "C_mature": 6,
-    "D_niche": 10
+    "A_new": 5,
+    "B_active": 4,
+    "C_mature": 8,
+    "D_niche": 12
   },
-  "round_index": 152
+  "round_index": 160
 }
