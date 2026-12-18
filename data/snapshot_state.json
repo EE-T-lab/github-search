@@ -133,10 +133,8 @@
     "B_active:opensource:14d|q:ef28888c41790429": 2,
     "B_active:terminal:14d|q:94000aabdfb8c8ce": 2,
     "B_active:privacy:14d|q:8f7af6bbb5244f7a": 2,
-    "D_niche:visualization|q:8ed99d0b16f02158": 6,
     "A_new:global:90d|q:f6bb4afba757389b": 2,
     "B_active:local-first:14d|q:8e71490054b03348": 2,
-    "D_niche:education|q:9b17589960d82312": 6,
     "A_new:productivity:45d|q:08dba66568b2c9cc": 2,
     "B_active:open-data:14d|q:ee5ffd2954899a73": 2,
     "D_niche:gis|q:7392fbadc899ddee": 7,
@@ -151,13 +149,10 @@
     "D_niche:creative-coding|q:cc6da9c1e46dd2c2": 1,
     "A_new:science:45d|q:9438542f2a912de1": 1,
     "B_active:opensource:14d|q:3cb1b2dd60697823": 2,
-    "C_mature:developer-tools|q:2df97ecb3bacd090": 1,
     "D_niche:generative-art|q:734a1495c2a85657": 7,
     "A_new:developer-tools:45d|q:ba5876e8c3eed000": 3,
     "B_active:utility:14d|q:ac0b13262c8bfeb4": 3,
-    "C_mature:automation|q:183da6e1ae715849": 1,
     "D_niche:game|q:795d5bf594966aa8": 7,
-    "A_new:global:90d|q:a3e0c1b9ab71c2bc": 2,
     "B_active:terminal:14d|q:21d9bedfe8bf18f5": 2,
     "C_mature:self-hosted|q:111bc0355a8c5619": 1,
     "D_niche:audio|q:1d58fd44b04d99a3": 7,
@@ -180,13 +175,21 @@
     "A_new:science:45d|q:1b27fdd07fdef57e": 1,
     "B_active:cli:14d|q:36d3dc57961d818c": 2,
     "C_mature:desktop-app|q:0dedbc243fd36e64": 1,
-    "D_niche:simulation|q:22d9a37cbcfcebcc": 7
+    "D_niche:simulation|q:22d9a37cbcfcebcc": 7,
+    "A_new:developer-tools:45d|q:d089ebe991c9577b": 2,
+    "B_active:webapp:14d|q:de4eed67aeddc2e4": 2,
+    "C_mature:developer-tools|q:2df97ecb3bacd090": 2,
+    "D_niche:visualization|q:8ed99d0b16f02158": 7,
+    "A_new:global:90d|q:a3e0c1b9ab71c2bc": 3,
+    "B_active:opensource:14d|q:a92ba11abd24a55a": 2,
+    "C_mature:automation|q:183da6e1ae715849": 2,
+    "D_niche:education|q:9b17589960d82312": 7
   },
   "lane_cursors": {
-    "A_new": 5,
-    "B_active": 1,
-    "C_mature": 2,
-    "D_niche": 12
+    "A_new": 7,
+    "B_active": 3,
+    "C_mature": 4,
+    "D_niche": 14
   },
-  "round_index": 328
+  "round_index": 336
 }
