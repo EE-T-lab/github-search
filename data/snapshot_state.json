@@ -125,10 +125,8 @@
     "B_active:open-data:14d|q:bd4cbea638c12de7": 2,
     "A_new:global:90d|q:dc81657e211a28e3": 2,
     "B_active:global:30d|q:5f1390d1eecec62b": 2,
-    "D_niche:audio|q:1d58fd44b04d99a3": 6,
     "A_new:productivity:45d|q:95a1437bae790291": 2,
     "B_active:cli:14d|q:0b6a4bb5eb18f1a9": 2,
-    "D_niche:music|q:70d218e826147d18": 6,
     "A_new:desktop-app:45d|q:789efed1c735ac40": 2,
     "B_active:webapp:14d|q:787b219dd7b3dd87": 2,
     "D_niche:3d-printing|q:c8d1bb97f23ddcee": 6,
@@ -139,11 +137,9 @@
     "B_active:terminal:14d|q:94000aabdfb8c8ce": 2,
     "D_niche:simulation|q:22d9a37cbcfcebcc": 6,
     "B_active:privacy:14d|q:8f7af6bbb5244f7a": 2,
-    "C_mature:self-hosted|q:111bc0355a8c5619": 10,
     "D_niche:visualization|q:8ed99d0b16f02158": 6,
     "A_new:global:90d|q:f6bb4afba757389b": 2,
     "B_active:local-first:14d|q:8e71490054b03348": 2,
-    "C_mature:note-taking|q:f76c442944448bcf": 2,
     "D_niche:education|q:9b17589960d82312": 6,
     "A_new:productivity:45d|q:08dba66568b2c9cc": 2,
     "B_active:open-data:14d|q:ee5ffd2954899a73": 2,
@@ -168,13 +164,21 @@
     "A_new:developer-tools:45d|q:ba5876e8c3eed000": 3,
     "B_active:utility:14d|q:ac0b13262c8bfeb4": 3,
     "C_mature:automation|q:183da6e1ae715849": 1,
-    "D_niche:game|q:795d5bf594966aa8": 7
+    "D_niche:game|q:795d5bf594966aa8": 7,
+    "A_new:global:90d|q:a3e0c1b9ab71c2bc": 2,
+    "B_active:terminal:14d|q:21d9bedfe8bf18f5": 2,
+    "C_mature:self-hosted|q:111bc0355a8c5619": 1,
+    "D_niche:audio|q:1d58fd44b04d99a3": 7,
+    "A_new:productivity:45d|q:d2d9a2f3ac5723c0": 2,
+    "B_active:privacy:14d|q:14bfc82459269f55": 2,
+    "C_mature:note-taking|q:f76c442944448bcf": 1,
+    "D_niche:music|q:70d218e826147d18": 7
   },
   "lane_cursors": {
-    "A_new": 6,
-    "B_active": 4,
-    "C_mature": 4,
-    "D_niche": 6
+    "A_new": 1,
+    "B_active": 6,
+    "C_mature": 6,
+    "D_niche": 8
   },
-  "round_index": 304
+  "round_index": 312
 }
