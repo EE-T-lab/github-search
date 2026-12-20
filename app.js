@@ -177,12 +177,12 @@ function select({unseen=false,priority=[]}={}){
  if(state.query){
   const direction=state.activeDiscoveryLane!=='direct'?state.activeDiscoveryQuery:'';
   const terms=direction?[]:expand(state.query);
+  const originalPlan=state.mode==='smart'?RadarSearch.discoveryPlan(state.query,state.queryTranslations[state.query]||''):null;
   const ranked=RadarSearch.rankLive(rows,new Set(rows.map(x=>x.id.toLowerCase())),direction||state.query,state.mode,terms,
    x=>({intro:state.translations[x.id]?.description||x.description,lines:x.features,zh:state.translations[x.id]?.features||[]}),
-   {sort:state.sort,metric:(x,f)=>RadarSearch.metrics(metricRecord(x),f)},direction?'':state.queryTranslations[state.query]||'');
+   {sort:state.sort,metric:(x,f)=>RadarSearch.metrics(metricRecord(x),f),excludeAlternativeTo:originalPlan?.alternativeTo||''},direction?'':state.queryTranslations[state.query]||'');
   state.matches=new Map(ranked.map(r=>[r.item.id,r]));
-  const rankedIds=new Set(ranked.map(r=>r.item.id));
-  return [...ranked.map(r=>r.item),...rows.filter(x=>!rankedIds.has(x.id))];
+  return ranked.map(r=>r.item);
  }
  if(state.category==='saved')return rows;
  if(!state.explore&&state.category==='top')rows=rows.filter(x=>metricValue(x)>=1000).sort((a,b)=>metricValue(b)-metricValue(a));
