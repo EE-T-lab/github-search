@@ -10,7 +10,7 @@
    if(!m||!repoRE.test(m.full_name)||!allowed(m.full_name)||m.private||!Number.isInteger(m.stargazers_count)||!Number.isInteger(m.forks_count)||m.stargazers_count<0||m.forks_count<0)return null;
    const repo=m.full_name,description=String(m.description||'').slice(0,2000),topics=Array.isArray(m.topics)?m.topics.filter(x=>typeof x==='string').slice(0,30):[],text=[repo,description,...topics].join(' '),now=new Date(clock()).toISOString();
    let category=/\b(skills?|mcp|agents?)\b/i.test(text)?'skills':/\b(datasets?|model weights|llm|machine.learning|models?)\b/i.test(text)?'data':/\b(library|framework|sdk|developer.tools|api)\b/i.test(text)?'dev':/\b(app|application|desktop|editor|game|gui|software|gis)\b/i.test(text)?'software':'dev';
-   return {id:repo,repo,full_name:repo,name:repo.split('/')[1],html_url:'https://github.com/'+repo,source:'https://github.com/'+repo+'#readme',api_source:'https://api.github.com',api_url:'https://api.github.com/repos/'+repo,github_id:m.id??null,homepage:typeof m.homepage==='string'?m.homepage:'',archived:!!m.archived,disabled:!!m.disabled,description,raw_intro:description,features:[],raw_features:[],topics,category,funny:/\b(game|creative|funny|joke|sandbox|generative.art|visualization|simulation)\b/i.test(text),is_skill:false,origin:'live_metadata',zh:/[\u3400-\u9fff]/.test(description),stargazers_count:m.stargazers_count,forks_count:m.forks_count,created_at:m.created_at||null,updated_at:m.updated_at||null,pushed_at:m.pushed_at||null,default_branch:m.default_branch||'HEAD',metrics_observed_at:now,forks_observed_at:now,observed_at:now,history:[]};
+   return {id:repo,repo,full_name:repo,name:repo.split('/')[1],html_url:'https://github.com/'+repo,source:'https://github.com/'+repo+'#readme',api_source:'https://api.github.com',api_url:'https://api.github.com/repos/'+repo,github_id:m.id??null,owner_login:String(m.owner?.login||repo.split('/')[0]),is_fork:!!m.fork,homepage:typeof m.homepage==='string'?m.homepage:'',archived:!!m.archived,disabled:!!m.disabled,description,raw_intro:description,features:[],raw_features:[],topics,category,funny:/\b(game|creative|funny|joke|sandbox|generative.art|visualization|simulation)\b/i.test(text),is_skill:false,origin:'live_metadata',zh:/[\u3400-\u9fff]/.test(description),stargazers_count:m.stargazers_count,forks_count:m.forks_count,created_at:m.created_at||null,updated_at:m.updated_at||null,pushed_at:m.pushed_at||null,default_branch:m.default_branch||'HEAD',metrics_observed_at:now,forks_observed_at:now,observed_at:now,history:[]};
   }
   async function get(path,kind){
    let now=clock();
@@ -60,8 +60,11 @@
   async function search(q,page,kind='search',force=false,name=false){
    const key=JSON.stringify([q,page,name]),old=cache.get(key);
    if(!force&&old&&clock()-old.at<120000)return {...old.value,items:old.value.items.filter(x=>allowed(x.repo)),cached:true,status:'历史 API 查询缓存 · '+new Date(old.at).toLocaleString('zh-CN')};
-   const lookup=repoRE.test(q)?'repo:'+q:name?q+' in:name':q;
-   const path='/search/repositories?'+new URLSearchParams({q:lookup,per_page:100,page:String(page)});
+   const nameSearch=name&&!repoRE.test(q);
+   const lookup=repoRE.test(q)?'repo:'+q:nameSearch?q+' in:name fork:false':q;
+   const params=new URLSearchParams({q:lookup,per_page:100,page:String(page)});
+   if(nameSearch){params.set('sort','stars');params.set('order','desc');}
+   const path='/search/repositories?'+params.toString();
    const result=await get(path,kind);
    if(!result.payload)return {...result,page};
    const data=result.payload;
