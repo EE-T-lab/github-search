@@ -17,6 +17,26 @@
     return [...map.values()];
   }
 
+  function buildSearchTerms(query, raw, named, variant, expand, sanitizeTerm, isStrictQuery) {
+    if (named || variant) return [raw];
+    const expanded = (typeof expand === 'function' ? expand(query) : [])
+      .map(term => sanitizeTerm(term, '')).filter(Boolean);
+    const chinese = /[\u3400-\u9fff]/.test(query);
+    const strict = typeof isStrictQuery === 'function' && isStrictQuery(query);
+    // Keep the raw Chinese phrase for broad exploration; strict task plans spend
+    // their bounded request budget on the English subject/function search lanes.
+    const candidates = chinese && !strict ? [raw, ...expanded] : chinese ? expanded : [raw, ...expanded];
+    const seen = new Set(), terms = [];
+    for (const term of candidates) {
+      const key = term.toLowerCase();
+      if (!term || seen.has(key)) continue;
+      seen.add(key);
+      terms.push(term);
+      if (terms.length >= 3) break;
+    }
+    return terms.length ? terms : [raw];
+  }
+
   function createCoordinator(deps) {
     const {
       getState,
@@ -26,6 +46,8 @@
       expand,
       nameIntent,
       fetchJson,
+      enrichCandidates,
+      isStrictQuery,
       onNotice,
       onBusy,
       onRender,
@@ -45,12 +67,10 @@
       const key = searchKey(), seq = st.liveSeq + 1, q = st.query.trim();
       const named = nameIntent(q, st.mode) || st.mode === 'name' || /^https?:\/\/github\.com\//i.test(q);
       const raw = sanitizeTerm(variant || (named ? q.replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/$/, '') : q), q);
-      const expanded = !variant && !named && /[\u3400-\u9fff]/.test(q)
-        ? expand(q).map(t => sanitizeTerm(t, '')).find(t => /^[a-z0-9]/i.test(t) && !/[\u3400-\u9fff]/.test(t) && t.toLowerCase() !== raw.toLowerCase())
-        : '';
+      const terms = buildSearchTerms(q, raw, named, variant, expand, sanitizeTerm, isStrictQuery);
       const previous = st.liveKey === key ? st.live : [];
       const tracks = (next && st.liveKey === key ? (st.liveTracks || []).filter(t => t.more).slice(0,1)
-        : [...new Set([raw, expanded].filter(Boolean))].map(term => ({term, page: 0, name: named && !variant})));
+        : terms.map(term => ({term, page: 0, name: named && !variant})));
       if (!tracks.length) return;
 
       patchState({liveSeq:seq, liveBusy:true, liveKey:key, live:previous});
@@ -75,6 +95,22 @@
           progress = progress.filter(t => t.term !== track.term);
           progress.push({...track, page:j.page || track.page+1, more:!!j.more, total:j.total ?? 0});
           successful.push({term:track.term,...j});
+        }
+        if (!next && !variant && !named && successful.length && typeof enrichCandidates === 'function') {
+          const targets = (enrichCandidates(items, q) || []).filter(x => x?.repo).slice(0, 2);
+          for (const candidate of targets) {
+            if (!current()) return;
+            try {
+              const {r, j} = await fetchJson('/api/details', {repo: candidate.repo});
+              if (!current()) return;
+              if (r.ok && j?.item) {
+                items = mergeCandidates(items, [mergeDetail(candidate, j.item)]);
+                if (onAfterDetail) await onAfterDetail(j.item);
+              }
+            } catch {
+              // README enrichment is opportunistic; preserve successful search results.
+            }
+          }
         }
       } catch {
         failed = 'GitHub 查询未完成，请稍后重试。';
@@ -152,7 +188,7 @@
     return { search, loadDetails, sanitizeTerm, mergeCandidates };
   }
 
-  const api = { createCoordinator, sanitizeTerm, mergeCandidates };
+  const api = { createCoordinator, sanitizeTerm, mergeCandidates, buildSearchTerms };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.RadarSearchCoordinator = api;
 })(typeof window !== 'undefined' ? window : globalThis);
