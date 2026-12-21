@@ -179,8 +179,6 @@
     "B_active:terminal:14d|q:ac76e867d8ea44dd": 2,
     "A_new:science:45d|q:0902c4835c6ed805": 1,
     "B_active:privacy:14d|q:a31619f8d75340d6": 3,
-    "D_niche:visualization|q:8ed99d0b16f02158": 8,
-    "D_niche:education|q:9b17589960d82312": 8,
     "D_niche:gis|q:7392fbadc899ddee": 9,
     "B_active:cli:14d|q:da9da78c6fa76e7d": 2,
     "D_niche:astronomy|q:23baafff0f7a72c0": 2,
@@ -191,11 +189,9 @@
     "D_niche:creative-coding|q:cc6da9c1e46dd2c2": 3,
     "A_new:science:45d|q:0dfe0a8a93bc76a8": 1,
     "B_active:utility:14d|q:013570ad2341ecff": 2,
-    "C_mature:multimedia|q:7ef20c4341dee34c": 1,
     "D_niche:generative-art|q:734a1495c2a85657": 2,
     "A_new:developer-tools:45d|q:6b29a3b1329ced74": 3,
     "B_active:terminal:14d|q:e2a7915e977b91e9": 2,
-    "C_mature:pdf|q:d2f0f0f4153fdd77": 2,
     "D_niche:game|q:795d5bf594966aa8": 9,
     "A_new:global:90d|q:c0669887937c7398": 3,
     "B_active:privacy:14d|q:d0d3ca662226b465": 2,
@@ -220,13 +216,21 @@
     "A_new:science:45d|q:ba1ff89a2935124a": 1,
     "B_active:webapp:14d|q:d40aea122940199a": 2,
     "C_mature:note-taking|q:f76c442944448bcf": 1,
-    "D_niche:simulation|q:22d9a37cbcfcebcc": 9
+    "D_niche:simulation|q:22d9a37cbcfcebcc": 9,
+    "A_new:developer-tools:45d|q:29d00d071a59d741": 2,
+    "B_active:opensource:14d|q:23c059d438817eed": 2,
+    "C_mature:multimedia|q:7ef20c4341dee34c": 1,
+    "D_niche:visualization|q:8ed99d0b16f02158": 9,
+    "A_new:global:90d|q:da1df2d62605c838": 2,
+    "B_active:utility:14d|q:25eb7316e58418ed": 2,
+    "C_mature:pdf|q:d2f0f0f4153fdd77": 3,
+    "D_niche:education|q:9b17589960d82312": 9
   },
   "lane_cursors": {
-    "A_new": 5,
-    "B_active": 2,
-    "C_mature": 6,
-    "D_niche": 12
+    "A_new": 7,
+    "B_active": 4,
+    "C_mature": 8,
+    "D_niche": 14
   },
-  "round_index": 440
+  "round_index": 448
 }
