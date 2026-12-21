@@ -179,9 +179,7 @@
     "B_active:terminal:14d|q:ac76e867d8ea44dd": 2,
     "A_new:science:45d|q:0902c4835c6ed805": 1,
     "B_active:privacy:14d|q:a31619f8d75340d6": 3,
-    "D_niche:gis|q:7392fbadc899ddee": 9,
     "B_active:cli:14d|q:da9da78c6fa76e7d": 2,
-    "D_niche:astronomy|q:23baafff0f7a72c0": 2,
     "B_active:webapp:14d|q:c92dcb15847509fb": 2,
     "D_niche:science|q:e24dc6237e286394": 2,
     "A_new:creative-coding:45d|q:11c6913dc43d1206": 1,
@@ -195,11 +193,9 @@
     "D_niche:game|q:795d5bf594966aa8": 9,
     "A_new:global:90d|q:c0669887937c7398": 3,
     "B_active:privacy:14d|q:d0d3ca662226b465": 2,
-    "C_mature:productivity|q:71dbbb8261396231": 3,
     "D_niche:audio|q:1d58fd44b04d99a3": 9,
     "A_new:productivity:45d|q:e382c35e4ceef21d": 3,
     "B_active:local-first:14d|q:4487cb1e96af2f99": 3,
-    "C_mature:desktop-app|q:0dedbc243fd36e64": 4,
     "D_niche:music|q:70d218e826147d18": 9,
     "A_new:desktop-app:45d|q:6fd19ccd62220513": 3,
     "B_active:open-data:14d|q:53019fb92aecc80c": 3,
@@ -224,13 +220,21 @@
     "A_new:global:90d|q:da1df2d62605c838": 2,
     "B_active:utility:14d|q:25eb7316e58418ed": 2,
     "C_mature:pdf|q:d2f0f0f4153fdd77": 3,
-    "D_niche:education|q:9b17589960d82312": 9
+    "D_niche:education|q:9b17589960d82312": 9,
+    "A_new:productivity:45d|q:21c0dcb79d9ff24c": 2,
+    "B_active:terminal:14d|q:c4185dbcdfc2dc71": 2,
+    "C_mature:productivity|q:71dbbb8261396231": 4,
+    "D_niche:gis|q:7392fbadc899ddee": 10,
+    "A_new:desktop-app:45d|q:c00fbdadc4da4cef": 2,
+    "B_active:privacy:14d|q:fa2422ee9beaa139": 2,
+    "C_mature:desktop-app|q:0dedbc243fd36e64": 5,
+    "D_niche:astronomy|q:23baafff0f7a72c0": 3
   },
   "lane_cursors": {
-    "A_new": 7,
-    "B_active": 4,
-    "C_mature": 8,
-    "D_niche": 14
+    "A_new": 2,
+    "B_active": 6,
+    "C_mature": 2,
+    "D_niche": 2
   },
-  "round_index": 448
+  "round_index": 456
 }
