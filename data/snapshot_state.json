@@ -223,10 +223,8 @@
     "A_new:visualization:45d|q:0baef3070ef8654e": 1,
     "B_active:terminal:14d|q:96a2e4bbc992c19e": 2,
     "B_active:privacy:14d|q:96bae4c560eafbbc": 2,
-    "D_niche:photogrammetry|q:2f0631da0b885f93": 2,
     "A_new:science:45d|q:08bf686c400b4df3": 1,
     "B_active:local-first:14d|q:423f6aca5ebc18d2": 2,
-    "D_niche:simulation|q:22d9a37cbcfcebcc": 10,
     "A_new:developer-tools:45d|q:fbae665f8ce45b70": 2,
     "B_active:open-data:14d|q:7d2d4ad3fc0e5336": 2,
     "D_niche:visualization|q:8ed99d0b16f02158": 10,
@@ -241,13 +239,10 @@
     "D_niche:astronomy|q:23baafff0f7a72c0": 4,
     "A_new:visualization:45d|q:c63ea1feb53dabbb": 1,
     "B_active:opensource:14d|q:1729d1982c557806": 2,
-    "C_mature:productivity|q:71dbbb8261396231": 6,
     "D_niche:science|q:e24dc6237e286394": 4,
     "A_new:creative-coding:45d|q:99398b04770dfde4": 1,
     "B_active:utility:14d|q:28eb47e62f36e7b1": 2,
-    "C_mature:desktop-app|q:0dedbc243fd36e64": 2,
     "D_niche:creative-coding|q:cc6da9c1e46dd2c2": 5,
-    "A_new:science:45d|q:32e82a309afcde38": 1,
     "B_active:terminal:14d|q:ba21b0b28a1b9ac9": 2,
     "C_mature:developer-tools|q:2df97ecb3bacd090": 8,
     "D_niche:generative-art|q:734a1495c2a85657": 4,
@@ -270,13 +265,21 @@
     "A_new:visualization:45d|q:a7cb8e7709e476b8": 1,
     "B_active:cli:14d|q:c75b910579811574": 2,
     "C_mature:pdf|q:d2f0f0f4153fdd77": 6,
-    "D_niche:robotics|q:a7273e83dd87ce79": 1
+    "D_niche:robotics|q:a7273e83dd87ce79": 1,
+    "A_new:creative-coding:45d|q:1d0ff6a32486ccb0": 1,
+    "B_active:webapp:14d|q:1b051886e1a313e2": 2,
+    "C_mature:productivity|q:71dbbb8261396231": 1,
+    "D_niche:photogrammetry|q:2f0631da0b885f93": 1,
+    "A_new:science:45d|q:32e82a309afcde38": 1,
+    "B_active:opensource:14d|q:2dbeb1baabe79636": 2,
+    "C_mature:desktop-app|q:0dedbc243fd36e64": 3,
+    "D_niche:simulation|q:22d9a37cbcfcebcc": 1
   },
   "lane_cursors": {
-    "A_new": 3,
-    "B_active": 1,
-    "C_mature": 8,
-    "D_niche": 10
+    "A_new": 5,
+    "B_active": 3,
+    "C_mature": 2,
+    "D_niche": 12
   },
-  "round_index": 544
+  "round_index": 552
 }
