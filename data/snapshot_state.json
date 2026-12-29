@@ -285,10 +285,8 @@
     "A_new:creative-coding:45d|q:3071f413de271b0a": 1,
     "B_active:terminal:14d|q:3cebe3c7f36f459d": 3,
     "B_active:privacy:14d|q:7ed41236186068e3": 2,
-    "D_niche:generative-art|q:734a1495c2a85657": 6,
     "A_new:developer-tools:45d|q:28d80b99b1645fc7": 2,
     "B_active:local-first:14d|q:b778b8d510fc6932": 2,
-    "D_niche:game|q:795d5bf594966aa8": 3,
     "A_new:global:90d|q:fe5779c64ccf79ed": 2,
     "B_active:open-data:14d|q:7c6efe190721c18e": 2,
     "D_niche:audio|q:1d58fd44b04d99a3": 3,
@@ -303,11 +301,9 @@
     "D_niche:robotics|q:a7273e83dd87ce79": 3,
     "A_new:creative-coding:45d|q:ce0e727cd41b51b7": 1,
     "B_active:opensource:14d|q:2ceff859469cdb11": 2,
-    "C_mature:self-hosted|q:111bc0355a8c5619": 2,
     "D_niche:photogrammetry|q:2f0631da0b885f93": 1,
     "A_new:science:45d|q:1454ebb8c6064690": 1,
     "B_active:utility:14d|q:cd466c1dafd6de4e": 2,
-    "C_mature:note-taking|q:f76c442944448bcf": 2,
     "D_niche:simulation|q:22d9a37cbcfcebcc": 3,
     "A_new:developer-tools:45d|q:344bcd2040503a8d": 2,
     "B_active:terminal:14d|q:b4939606ec86e29e": 2,
@@ -332,13 +328,21 @@
     "A_new:creative-coding:45d|q:06afa610ec5c6ebd": 1,
     "B_active:cli:14d|q:458326959734a402": 2,
     "C_mature:automation|q:183da6e1ae715849": 3,
-    "D_niche:creative-coding|q:cc6da9c1e46dd2c2": 1
+    "D_niche:creative-coding|q:cc6da9c1e46dd2c2": 1,
+    "A_new:science:45d|q:b61d94e406286e37": 1,
+    "B_active:webapp:14d|q:67ccfd382a8fbe55": 2,
+    "C_mature:self-hosted|q:111bc0355a8c5619": 3,
+    "D_niche:generative-art|q:734a1495c2a85657": 7,
+    "A_new:developer-tools:45d|q:0b703e6713e025d9": 2,
+    "B_active:opensource:14d|q:477b27567b285fa6": 2,
+    "C_mature:note-taking|q:f76c442944448bcf": 1,
+    "D_niche:game|q:795d5bf594966aa8": 4
   },
   "lane_cursors": {
-    "A_new": 4,
-    "B_active": 1,
-    "C_mature": 4,
-    "D_niche": 4
+    "A_new": 6,
+    "B_active": 3,
+    "C_mature": 6,
+    "D_niche": 6
   },
-  "round_index": 688
+  "round_index": 696
 }
